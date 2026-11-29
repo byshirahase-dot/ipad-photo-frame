@@ -598,34 +598,38 @@
     {
       "title": "ちいさなねこ",
       "author": "石井桃子",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "ehonnavi",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "パンどろぼう",
       "author": "柴田ケイコ",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "わたしとあそんで",
       "author": "エッツ よだじゅんいち・訳",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "りんごのき",
       "author": "ペチシカ ズマトリーコバー・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "たべられるしょくぶつ",
@@ -638,26 +642,29 @@
     {
       "title": "ちびゴリラのちびちび",
       "author": "ボーンスタイン いわたみみ・訳",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "requeue:予約取消",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "かえりみち",
       "author": "あまんきみこ 西巻茅子・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "requeue:検索方法の不備で見送り後に進度が通過・消失（2026-11-06 出版者絞込み追加後に再試行）",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "おやすみみみずく",
       "author": "パット・ハッチンス",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "ehonnavi",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "ゆうちゃんのゆうは？",
@@ -670,50 +677,120 @@
     {
       "title": "まっくろネリノ",
       "author": "ガルラー やがわすみこ・訳",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "ぼくのかえりみち",
       "author": "ひがしちから",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "グリーンマントのピーマンマン",
       "author": "さくらともこ 中村景児・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "しっぽのはたらき",
       "author": "川田健 藪内正幸・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "キャベツくん",
       "author": "長新太",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "requeue:予約取消",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "うえきやのくまさん",
       "author": "ウォージントン まさきるりこ・訳",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
+      "source": "requeue:予約取消",
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
+    },
+    {
+      "title": "まゆとおに",
+      "author": "富安陽子",
       "status": "reserved",
       "note": "",
-      "source": "requeue:予約取消",
-      "date": "2026-11-16"
+      "source": "ehonnavi",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "すいかのたね",
+      "author": "さとうわきこ",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "じゃむじゃむどんくまさん",
+      "author": "蔵冨千鶴子 柿本幸造・絵",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "はじめてのおるすばん",
+      "author": "しみずみちを 山本まつ子・絵",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "すてきな三にんぐみ",
+      "author": "アンゲラー いまえよしとも・訳",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "さむがりやのサンタ",
+      "author": "ブリッグズ すがはらひろくに・訳",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "おれはティラノサウルスだ",
+      "author": "宮西達也",
+      "status": "reserved",
+      "note": "",
+      "source": "reco:子供読書アプリ(2026-11-17)",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "よるくま",
+      "author": "酒井駒子",
+      "status": "reserved",
+      "note": "",
+      "source": "reco:子供読書アプリ(2026-11-17)",
+      "date": "2026-11-30"
     }
   ]
 }

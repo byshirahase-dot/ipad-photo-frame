@@ -254,10 +254,11 @@
     {
       "title": "ナイルパーチの女子会",
       "author": "柚木麻子",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-10-24"
+      "date": "2026-10-24",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "痴人の愛",
@@ -312,18 +313,20 @@
     {
       "title": "本屋さんのダイアナ",
       "author": "柚木麻子",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "少将滋幹の母",
       "author": "谷崎潤一郎",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "お探し物は図書室まで",
@@ -344,18 +347,52 @@
     {
       "title": "痴人の愛",
       "author": "谷崎潤一郎",
-      "status": "reserved",
-      "note": "成立（予約状況一覧で予約日2026-11-16・待ちを確認。検証ログイン時の一覧HTML切れで未成立と誤判定→手動記録）",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "本にだって雄と雌があります",
       "author": "小田雅久仁",
-      "status": "reserved",
-      "note": "成立（予約状況一覧で予約日2026-11-16・待ちを確認。検証ログイン時の一覧HTML切れで未成立と誤判定→手動記録）",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
+    },
+    {
+      "title": "長崎の鐘",
+      "author": "永井隆",
+      "status": "reserved",
+      "note": "",
+      "source": "mom-queue",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "さばの缶づめ、宇宙へいく",
+      "author": "小坂康之・林公代",
+      "status": "reserved",
+      "note": "",
+      "source": "mom-queue",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "男ともだち",
+      "author": "千早茜",
+      "status": "reserved",
+      "note": "",
+      "source": "mom-queue",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "夜が明ける",
+      "author": "西加奈子",
+      "status": "reserved",
+      "note": "",
+      "source": "mom-queue",
+      "date": "2026-11-30"
     }
   ]
 }

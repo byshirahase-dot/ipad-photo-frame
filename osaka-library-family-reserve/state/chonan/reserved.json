@@ -565,42 +565,47 @@
     {
       "title": "はじめてのおつかい",
       "author": "筒井頼子",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "ehonnavi",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "ももの子たろう",
       "author": "おおかわえっせい みたげんじろう・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "ちからたろう",
       "author": "いまえよしとも たしませいぞう・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "うさぎのみみはなぜながい",
       "author": "北川民次",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "カレーライスはこわいぞ",
       "author": "角野栄子 佐々木洋子・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "ちいさいおうち",
@@ -613,66 +618,130 @@
     {
       "title": "ろけっとこざる",
       "author": "レイ 光吉夏弥・訳",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "requeue:手動取消の取り直し（岩波の大型絵本＝標準版でOK・ユーザー確認2026-10-26）",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "ちょっとだけ",
       "author": "瀧村有子",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "ehonnavi",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "きかんしゃやえもん",
       "author": "阿川弘之 岡部冬彦・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "いたずらきかんしゃちゅうちゅう",
       "author": "バートン むらおかはなこ・訳",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "そらをとんだけいこのあやとり",
       "author": "やまわきゆりこ",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "ちいさなもみのき",
       "author": "ブラウン クーニー・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "すずめのくつした",
       "author": "セルデン リップマン・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "あおい目のこねこ",
       "author": "マチーセン せたていじ・訳",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
+      "source": "requeue:予約取消",
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
+    },
+    {
+      "title": "100かいだてのいえ",
+      "author": "いわいとしお",
       "status": "reserved",
       "note": "",
-      "source": "requeue:予約取消",
-      "date": "2026-11-16"
+      "source": "ehonnavi",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "わすれられないおくりもの",
+      "author": "バーレイ 小川仁央・訳",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "さかなにはなぜしたがない",
+      "author": "神沢利子 井上洋介・絵",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "ろくべえまってろよ",
+      "author": "灰谷健次郎 長新太・絵",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "一さつのおくりもの",
+      "author": "森山京 鴨下潤・絵",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "つりばしゆらゆら",
+      "author": "もりやまみやこ つちだよしはる・絵",
+      "status": "reserved",
+      "note": "",
+      "source": "reco:子供読書アプリ(2026-11-17)",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "おさるのまいにち",
+      "author": "いとうひろし",
+      "status": "reserved",
+      "note": "",
+      "source": "reco:子供読書アプリ(2026-11-17)",
+      "date": "2026-11-30"
     }
   ]
 }

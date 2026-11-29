@@ -1,16 +1,69 @@
 {
   "items": [
     {
-      "title": "つりばしゆらゆら",
-      "author": "もりやまみやこ つちだよしはる・絵",
-      "publisher": "あかね書房",
-      "from": "reco:子供読書アプリ(2026-11-17)"
+      "title": "すずめのくつした",
+      "author": "セルデン リップマン・絵",
+      "from": "requeue:予約取消"
     },
     {
-      "title": "おさるのまいにち",
-      "author": "いとうひろし",
-      "publisher": "講談社",
-      "from": "reco:子供読書アプリ(2026-11-17)"
+      "title": "ちいさなもみのき",
+      "author": "ブラウン クーニー・絵",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "そらをとんだけいこのあやとり",
+      "author": "やまわきゆりこ",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "いたずらきかんしゃちゅうちゅう",
+      "author": "バートン むらおかはなこ・訳",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "きかんしゃやえもん",
+      "author": "阿川弘之 岡部冬彦・絵",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "カレーライスはこわいぞ",
+      "author": "角野栄子 佐々木洋子・絵",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "うさぎのみみはなぜながい",
+      "author": "北川民次",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "ちからたろう",
+      "author": "いまえよしとも たしませいぞう・絵",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "ももの子たろう",
+      "author": "おおかわえっせい みたげんじろう・絵",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "はじめてのおつかい",
+      "author": "筒井頼子",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "あおい目のこねこ",
+      "author": "マチーセン せたていじ・訳",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "ろけっとこざる",
+      "author": "レイ 光吉夏弥・訳",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "ちょっとだけ",
+      "author": "瀧村有子",
+      "from": "requeue:予約取消"
     },
     {
       "title": "だってだってのおばあさん",
@@ -32,6 +85,12 @@
       "title": "おおはくちょうのそら",
       "author": "手島圭三郎",
       "from": "requeue:予約取消"
+    },
+    {
+      "title": "にゃーご",
+      "author": "宮西達也",
+      "publisher": "鈴木出版",
+      "from": "requeue:出版社表記修正(すずき→鈴木出版)"
     },
     {
       "title": "ともだちや",
@@ -140,6 +199,30 @@
       "author": "寺村輝夫 岡本颯子・絵",
       "publisher": "あかね書房",
       "from": "series:こまったさん"
+    },
+    {
+      "title": "ふたりはともだち",
+      "author": "ローベル 三木卓・訳",
+      "publisher": "文化出版局",
+      "from": "series:がまくんとかえるくん"
+    },
+    {
+      "title": "ふたりはいっしょ",
+      "author": "ローベル 三木卓・訳",
+      "publisher": "文化出版局",
+      "from": "series:がまくんとかえるくん"
+    },
+    {
+      "title": "ふたりはいつも",
+      "author": "ローベル 三木卓・訳",
+      "publisher": "文化出版局",
+      "from": "series:がまくんとかえるくん"
+    },
+    {
+      "title": "ふたりはきょうも",
+      "author": "ローベル 三木卓・訳",
+      "publisher": "文化出版局",
+      "from": "series:がまくんとかえるくん"
     }
   ]
 }

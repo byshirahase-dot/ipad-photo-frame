@@ -1,15 +1,44 @@
 {
   "items": [
     {
-      "title": "十一月の扉",
-      "author": "高楼方子",
-      "publisher": "福音館書店",
-      "from": "reco:子供読書アプリ(2026-11-17)"
+      "title": "糸子の体重計",
+      "author": "いとうみく 佐藤真紀子・絵",
+      "from": "requeue:予約取消"
     },
     {
-      "title": "ハックルベリー・フィンの冒険 上",
-      "author": "トウェイン",
-      "from": "requeue:予約取消（2026-09-25 markExpired・中断バッチのため手動補完）"
+      "title": "にんじん",
+      "author": "ルナール 高野優・訳",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "マヤの一生",
+      "author": "椋鳩十",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "ふしぎの時間割",
+      "author": "岡田淳",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "生物の消えた島",
+      "author": "田川日出夫 松岡達英・絵",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "キャプテンはつらいぜ",
+      "author": "後藤竜二",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "夜の小学校で",
+      "author": "岡田淳",
+      "from": "requeue:予約取消"
+    },
+    {
+      "title": "森のなかの海賊船",
+      "author": "岡田淳",
+      "from": "requeue:予約取消"
     },
     {
       "title": "リトルバンパイア 1 リュディガーとアントン",

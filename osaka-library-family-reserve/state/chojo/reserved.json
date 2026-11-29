@@ -525,66 +525,74 @@
     {
       "title": "ふしぎの時間割",
       "author": "岡田淳",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "ehonnavi",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "マヤの一生",
       "author": "椋鳩十",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "にんじん",
       "author": "ルナール 高野優・訳",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "priority:長女リクエスト(先に読みたい・公文G-4を前倒し)｜2026-09-26 検索不成立でキューから消失していたため手動で復帰",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "生物の消えた島",
       "author": "田川日出夫 松岡達英・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "requeue:予約取消（2026-09-25 markExpired・中断バッチのため手動補完）",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "夜の小学校で",
       "author": "岡田淳",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "ehonnavi",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "糸子の体重計",
       "author": "いとうみく 佐藤真紀子・絵",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "list",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "キャプテンはつらいぜ",
       "author": "後藤竜二",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "requeue:予約取消",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "森のなかの海賊船",
       "author": "岡田淳",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "requeue:予約取消（2026-09-25 markExpired・中断バッチのため手動補完）",
-      "date": "2026-11-16"
+      "date": "2026-11-16",
+      "expiredDate": "2026-11-30"
     },
     {
       "title": "選ばなかった冒険",
@@ -593,6 +601,38 @@
       "note": "読了済みのため予約不要（ユーザー指示 2026-11-18）",
       "source": "reco:子供読書アプリ(2026-11-17)",
       "date": "2026-11-18"
+    },
+    {
+      "title": "図書館からの冒険",
+      "author": "岡田淳",
+      "status": "reserved",
+      "note": "",
+      "source": "ehonnavi",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "ふたりのイーダ",
+      "author": "松谷みよ子 司修・絵",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "十一月の扉",
+      "author": "高楼方子",
+      "status": "reserved",
+      "note": "",
+      "source": "reco:子供読書アプリ(2026-11-17)",
+      "date": "2026-11-30"
+    },
+    {
+      "title": "ハックルベリー・フィンの冒険 上",
+      "author": "トウェイン",
+      "status": "reserved",
+      "note": "",
+      "source": "requeue:予約取消（2026-09-25 markExpired・中断バッチのため手動補完）",
+      "date": "2026-11-30"
     }
   ]
 }
