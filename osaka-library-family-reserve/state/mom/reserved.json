@@ -340,10 +340,11 @@
     {
       "title": "お探し物は図書室まで",
       "author": "青山美智子",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "予約取消（期限切れ・延滞ペナルティ等）のため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-11-09"
+      "date": "2026-11-09",
+      "expiredDate": "2026-12-06"
     },
     {
       "title": "感情労働の未来",
@@ -402,6 +403,38 @@
       "note": "",
       "source": "mom-queue",
       "date": "2026-11-30"
+    },
+    {
+      "title": "お探し物は図書室まで",
+      "author": "青山美智子",
+      "status": "reserved",
+      "note": "2026-12-06 手動補完: 確定後の再ログイン予約一覧(41-rsv-list.html)が途中までしか読めず「確定できず」と誤判定。確定時の一覧(37-reserve-verify.html)に予約日2026/12/06・待ちで4冊とも載っていることを確認",
+      "source": "mom-queue",
+      "date": "2026-12-06"
+    },
+    {
+      "title": "春琴抄",
+      "author": "谷崎潤一郎",
+      "status": "reserved",
+      "note": "2026-12-06 手動補完: 確定後の再ログイン予約一覧(41-rsv-list.html)が途中までしか読めず「確定できず」と誤判定。確定時の一覧(37-reserve-verify.html)に予約日2026/12/06・待ちで4冊とも載っていることを確認",
+      "source": "mom-queue",
+      "date": "2026-12-06"
+    },
+    {
+      "title": "刺青・秘密",
+      "author": "谷崎潤一郎",
+      "status": "reserved",
+      "note": "2026-12-06 手動補完: 確定後の再ログイン予約一覧(41-rsv-list.html)が途中までしか読めず「確定できず」と誤判定。確定時の一覧(37-reserve-verify.html)に予約日2026/12/06・待ちで4冊とも載っていることを確認",
+      "source": "mom-queue",
+      "date": "2026-12-06"
+    },
+    {
+      "title": "妖怪の子預かります",
+      "author": "廣嶋玲子",
+      "status": "reserved",
+      "note": "2026-12-06 手動補完: 確定後の再ログイン予約一覧(41-rsv-list.html)が途中までしか読めず「確定できず」と誤判定。確定時の一覧(37-reserve-verify.html)に予約日2026/12/06・待ちで4冊とも載っていることを確認",
+      "source": "mom-queue",
+      "date": "2026-12-06"
     }
   ]
 }
