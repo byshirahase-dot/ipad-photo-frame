@@ -55,10 +55,11 @@
     {
       "title": "香君",
       "author": "上橋菜穂子",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "【2026-12-05 ユーザー依頼】ほとんど読めずに返却するため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-07-27"
+      "date": "2026-07-27",
+      "expiredDate": "2026-12-05"
     },
     {
       "title": "月の立つ林で",
@@ -124,10 +125,11 @@
     {
       "title": "香君 下",
       "author": "上橋菜穂子",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "【2026-12-05 ユーザー依頼】ほとんど読めずに返却するため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-08-17"
+      "date": "2026-08-17",
+      "expiredDate": "2026-12-05"
     },
     {
       "title": "ねらわれた星",
@@ -221,27 +223,30 @@
     {
       "title": "春琴抄",
       "author": "谷崎潤一郎",
-      "status": "borrowed",
-      "note": "受取済み・貸出中（借用済み）のため終了扱い",
+      "status": "expired",
+      "note": "受取済み・貸出中（借用済み）のため終了扱い 【2026-12-05 ユーザー依頼】ほとんど読めずに返却するため再予約対象に戻した",
       "source": "mom-queue",
       "date": "2026-10-09",
-      "borrowedDate": "2026-10-24"
+      "borrowedDate": "2026-10-24",
+      "expiredDate": "2026-12-05"
     },
     {
       "title": "妖怪の子預かります",
       "author": "廣嶋玲子",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "【2026-12-05 ユーザー依頼】ほとんど読めずに返却するため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-10-09"
+      "date": "2026-10-09",
+      "expiredDate": "2026-12-05"
     },
     {
       "title": "刺青・秘密",
       "author": "谷崎潤一郎",
-      "status": "reserved",
-      "note": "2026-10-09 手動補完: 確定後の予約一覧が読み込み途中(7/15行)で照合され未成立と誤判定。確定前11件→確定後『現在、予約している書誌は15件』・カート0件で4冊全成立と判断",
+      "status": "expired",
+      "note": "2026-10-09 手動補完: 確定後の予約一覧が読み込み途中(7/15行)で照合され未成立と誤判定。確定前11件→確定後『現在、予約している書誌は15件』・カート0件で4冊全成立と判断 【2026-12-05 ユーザー依頼】ほとんど読めずに返却するため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-10-09"
+      "date": "2026-10-09",
+      "expiredDate": "2026-12-05"
     },
     {
       "title": "急に具合が悪くなる",
@@ -281,34 +286,38 @@
     {
       "title": "ケアの倫理とエンパワメント",
       "author": "小川公代",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "【2026-12-05 ユーザー依頼】ほとんど読めずに返却するため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-10-24"
+      "date": "2026-10-24",
+      "expiredDate": "2026-12-05"
     },
     {
       "title": "陰翳礼讃",
       "author": "谷崎潤一郎",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "【2026-12-05 ユーザー依頼】ほとんど読めずに返却するため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-10-26"
+      "date": "2026-10-26",
+      "expiredDate": "2026-12-05"
     },
     {
       "title": "赤ひげ診療譚",
       "author": "山本周五郎",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "【2026-12-05 ユーザー依頼】ほとんど読めずに返却するため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-10-26"
+      "date": "2026-10-26",
+      "expiredDate": "2026-12-05"
     },
     {
       "title": "存在の耐えられない軽さ",
       "author": "ミラン・クンデラ",
-      "status": "reserved",
-      "note": "",
+      "status": "expired",
+      "note": "【2026-12-05 ユーザー依頼】ほとんど読めずに返却するため再予約対象に戻した",
       "source": "mom-queue",
-      "date": "2026-10-26"
+      "date": "2026-10-26",
+      "expiredDate": "2026-12-05"
     },
     {
       "title": "本屋さんのダイアナ",
