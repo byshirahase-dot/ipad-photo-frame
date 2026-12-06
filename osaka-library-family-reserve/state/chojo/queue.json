@@ -1,21 +1,6 @@
 {
   "items": [
     {
-      "title": "マヤの一生",
-      "author": "椋鳩十",
-      "from": "requeue:予約取消"
-    },
-    {
-      "title": "ふしぎの時間割",
-      "author": "岡田淳",
-      "from": "requeue:予約取消"
-    },
-    {
-      "title": "生物の消えた島",
-      "author": "田川日出夫 松岡達英・絵",
-      "from": "requeue:予約取消"
-    },
-    {
       "title": "キャプテンはつらいぜ",
       "author": "後藤竜二",
       "from": "requeue:予約取消"
@@ -215,6 +200,66 @@
       "author": "オルコット 谷口由美子・訳",
       "publisher": "講談社",
       "from": "series:若草物語"
+    },
+    {
+      "title": "少年探偵ブラウン 1",
+      "author": "ソボル 花輪莞爾・訳",
+      "publisher": "偕成社",
+      "from": "series:少年探偵ブラウン"
+    },
+    {
+      "title": "少年探偵ブラウン 2",
+      "author": "ソボル 花輪莞爾・訳",
+      "publisher": "偕成社",
+      "from": "series:少年探偵ブラウン"
+    },
+    {
+      "title": "少年探偵ブラウン 3",
+      "author": "ソボル 花輪莞爾・訳",
+      "publisher": "偕成社",
+      "from": "series:少年探偵ブラウン"
+    },
+    {
+      "title": "少年探偵ブラウン 4",
+      "author": "ソボル 花輪莞爾・訳",
+      "publisher": "偕成社",
+      "from": "series:少年探偵ブラウン"
+    },
+    {
+      "title": "少年探偵ブラウン 5",
+      "author": "ソボル 花輪莞爾・訳",
+      "publisher": "偕成社",
+      "from": "series:少年探偵ブラウン"
+    },
+    {
+      "title": "少年探偵ブラウン 6",
+      "author": "ソボル 花輪莞爾・訳",
+      "publisher": "偕成社",
+      "from": "series:少年探偵ブラウン"
+    },
+    {
+      "title": "少年探偵ブラウン 7",
+      "author": "ソボル 花輪莞爾・訳",
+      "publisher": "偕成社",
+      "from": "series:少年探偵ブラウン"
+    },
+    {
+      "title": "少年探偵ブラウン 8",
+      "author": "ソボル 花輪莞爾・訳",
+      "publisher": "偕成社",
+      "from": "series:少年探偵ブラウン"
+    },
+    {
+      "title": "少年探偵ブラウン 9",
+      "author": "ソボル 花輪莞爾・訳",
+      "publisher": "偕成社",
+      "from": "series:少年探偵ブラウン"
+    },
+    {
+      "title": "少年探偵ブラウン 10",
+      "author": "ソボル 花輪莞爾・訳",
+      "publisher": "偕成社",
+      "from": "series:少年探偵ブラウン"
     }
   ]
 }

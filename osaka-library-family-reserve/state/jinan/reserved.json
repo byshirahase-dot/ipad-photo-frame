@@ -856,6 +856,54 @@
       "note": "",
       "source": "requeue:予約取消",
       "date": "2026-12-06"
+    },
+    {
+      "title": "おやすみみみずく",
+      "author": "パット・ハッチンス",
+      "status": "reserved",
+      "note": "",
+      "source": "ehonnavi",
+      "date": "2026-12-07"
+    },
+    {
+      "title": "まあちゃんのながいかみ",
+      "author": "たかどのほうこ",
+      "status": "reserved",
+      "note": "手動補正: 予約一覧(52-rsv-list.html)が途中切れで未確認扱いになったが、48-reserve-verify で予約中9→15・カート0を確認＝成立",
+      "source": "list",
+      "date": "2026-12-07"
+    },
+    {
+      "title": "もりのなか",
+      "author": "エッツ まさきるりこ・訳",
+      "status": "reserved",
+      "note": "手動補正: 予約一覧(52-rsv-list.html)が途中切れで未確認扱いになったが、48-reserve-verify で予約中9→15・カート0を確認＝成立",
+      "source": "list",
+      "date": "2026-12-07"
+    },
+    {
+      "title": "おおきなおおきなおいも",
+      "author": "市村久子・原案 赤羽末吉・絵",
+      "status": "reserved",
+      "note": "手動補正: 予約一覧(52-rsv-list.html)が途中切れで未確認扱いになったが、48-reserve-verify で予約中9→15・カート0を確認＝成立",
+      "source": "list",
+      "date": "2026-12-07"
+    },
+    {
+      "title": "3だいの機関車",
+      "author": "オードリー ダルビー・絵",
+      "status": "reserved",
+      "note": "手動補正: 予約一覧(52-rsv-list.html)が途中切れで未確認扱いになったが、48-reserve-verify で予約中9→15・カート0を確認＝成立",
+      "source": "list",
+      "date": "2026-12-07"
+    },
+    {
+      "title": "かいじゅうたちのいるところ",
+      "author": "センダック じんぐうてるお・訳",
+      "status": "reserved",
+      "note": "手動補正: 予約一覧(52-rsv-list.html)が途中切れで未確認扱いになったが、48-reserve-verify で予約中9→15・カート0を確認＝成立",
+      "source": "list",
+      "date": "2026-12-07"
     }
   ]
 }

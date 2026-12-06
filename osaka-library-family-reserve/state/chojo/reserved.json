@@ -666,6 +666,38 @@
       "note": "",
       "source": "requeue:予約取消",
       "date": "2026-12-06"
+    },
+    {
+      "title": "ふしぎの時間割",
+      "author": "岡田淳",
+      "status": "reserved",
+      "note": "",
+      "source": "ehonnavi",
+      "date": "2026-12-07"
+    },
+    {
+      "title": "杉原千畝物語",
+      "author": "命のビザをありがとう 杉原幸子・杉原弘樹",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-12-07"
+    },
+    {
+      "title": "マヤの一生",
+      "author": "椋鳩十",
+      "status": "reserved",
+      "note": "",
+      "source": "requeue:予約取消",
+      "date": "2026-12-07"
+    },
+    {
+      "title": "生物の消えた島",
+      "author": "田川日出夫 松岡達英・絵",
+      "status": "reserved",
+      "note": "",
+      "source": "requeue:予約取消",
+      "date": "2026-12-07"
     }
   ]
 }
