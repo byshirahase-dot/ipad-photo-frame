@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ぴよプランナー">
+  <meta name="theme-color" content="#FFF6D6">
+  <title>ぴよプランナー</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <nav class="tabs" aria-label="がめん">
+      <a href="#plan" data-route="plan" class="tab">よてい</a>
+      <a href="#road" data-route="road" class="tab">みち</a>
+      <a href="#collection" data-route="collection" class="tab">コレクション</a>
+    </nav>
+    <div class="streak-badge" id="streak-badge"></div>
+    <a href="#settings" data-route="settings" class="tab tab-parent">おうちのひと</a>
+  </header>
+  <main id="view"></main>
+  <div id="modal-root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
