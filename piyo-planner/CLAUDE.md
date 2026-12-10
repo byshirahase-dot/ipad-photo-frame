@@ -58,6 +58,6 @@
 - [x] アイテムSVG（items.js, Sonnet作）・コレクション（collection.js）
 - [x] 設定画面・バックアップ（settings.js）
 - [x] PWA（manifest / sw.js / icons / netlify.toml）
-- [ ] 単体テスト（判定ロジック）
-- [ ] Playwright WebKit iPad テスト（Sonnet）
-- [ ] Netlify デプロイ
+- [x] 単体テスト（判定ロジック）21件 合格
+- [x] Playwright WebKit iPad テスト（Sonnet）21件 合格（`npm test`、事前に `npm run serve`）
+- [ ] 公開：ユーザーはNetlify/トークンを知らない → GitHub Pages（mainにマージ、URL https://byshirahase-dot.github.io/ipad-photo-frame/piyo-planner/ ）を提案し、mainへのマージ許可待ち
