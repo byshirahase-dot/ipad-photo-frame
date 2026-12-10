@@ -60,4 +60,5 @@
 - [x] PWA（manifest / sw.js / icons / netlify.toml）
 - [x] 単体テスト（判定ロジック）21件 合格
 - [x] Playwright WebKit iPad テスト（Sonnet）21件 合格（`npm test`、事前に `npm run serve`）
-- [ ] 公開：ユーザーはNetlify/トークンを知らない → GitHub Pages（mainにマージ、URL https://byshirahase-dot.github.io/ipad-photo-frame/piyo-planner/ ）を提案し、mainへのマージ許可待ち
+- [x] 公開：GitHub Pages（mainにマージ済み 4c31138、ビルド成功）https://byshirahase-dot.github.io/ipad-photo-frame/piyo-planner/
+  - 更新するときは作業ブランチで直してテスト → ユーザーの許可を得て main にマージ → Pagesが自動で再公開
