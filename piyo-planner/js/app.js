@@ -50,7 +50,9 @@ export const ctx = {
         });
         btns.appendChild(el);
       });
-      wrap.addEventListener('click', (e) => { if (e.target === wrap) close(null); });
+      // 指を離した瞬間に開いたモーダルへ、続けて届く click（ゴーストクリック）で閉じないようにする
+      const openedAt = Date.now();
+      wrap.addEventListener('click', (e) => { if (e.target === wrap && Date.now() - openedAt > 400) close(null); });
       root.appendChild(wrap);
     });
   },
