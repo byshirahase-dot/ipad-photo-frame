@@ -1,0 +1,63 @@
+# piyo-planner — 作業メモ（セッションが切れても続けられるように）
+
+## 目標
+長女（小2）がiPadで「きょう／あした」の予定をドラッグで組み立て、やることが終わったら
+ひよこにご飯をあげられるPWA。サーバー・AI APIなし。データはiPad内（localStorage）。
+
+## 進め方のルール（ユーザー指示）
+- 作業フォルダ：本来は `~/Documents/claude-projects/piyo-planner`。
+  **このセッションはクラウドのコンテナで動いており、そのパスは消えてしまうため、
+  リポジトリ `byshirahase-dot/ipad-photo-frame` の `piyo-planner/` フォルダで作業し、
+  ブランチ `claude/jolly-tesla-c1oajg` に commit & push して保存する。**
+- 確認はできるだけ減らし、自律的に進める（auto mode）
+- 自分でテストを実行し、エラーを直す
+- API消費が少ない方法を選ぶ（ビルド不要のバニラJS、テストはまとめて実行）
+- 大事な設計方針はOpusが決め、単純な実装・テストはSonnetのサブエージェントに任せる
+- 進捗をこの `CLAUDE.md` に定期的に記録する
+- iPhoneからも操作できるよう Remote Control を On（ユーザー側の設定。クラウドセッションは claude.ai/code とアプリから操作可能）
+- Netlifyへのデプロイでログインが必要になったらユーザーに聞く
+- 完成したら NetlifyのURL と iPadでホーム画面に追加する手順を伝える
+
+## 環境メモ
+- クラウド環境 `ipad-photo-frame`（個人用）を作成し、cdn.playwright.dev / api.netlify.com を許可済み
+- WebKit: `npx -y playwright@1.63.0 install webkit`（Playwright 1.63 はグローバルに入っている）
+
+## 設計（Opus決定）
+- 構成：ビルドなし・ES modules。`index.html` + `css/app.css` + `js/*.js` + `sw.js` + `manifest.webmanifest`
+- 保存：localStorage キー `piyo-planner-v1`（JSON 1つ）。設定画面からJSONで書き出し／読み込み
+- 純粋ロジックは `js/logic.js`（DOMなし）→ `node --test tests/unit` で検査
+- 画面：`#plan`（タイムライン）/ `#road`（みち）/ `#collection`（コレクション）/ `#settings`（せってい）
+- 時刻はすべて「0時からの分」(整数) で持つ。日付キーはローカル `YYYY-MM-DD`
+- データ構造（state）
+  ```
+  settings: { viewStart, viewEnd, closeTime, schoolStart, milestones:[7,14,30,60,100], milestoneEvery:100 }
+  weekly: { 0..6: { schoolEnd: 分|null, events:[{id,name,start,end}] } }   // 0=日曜
+  templates: [{id,name,duration,color}]
+  days: { 'YYYY-MM-DD': { overrides:{ [fixedId]: {start,end}|{removed:true} },
+                          tasks:[{id,name,color,start,duration,done,rewarded}],
+                          extras:[{id,name,duration,color}],   // その日だけのパレット項目
+                          result: 'complete'|'failed'|'empty' } }
+  chick: { food, fedCount, crying }
+  streak: { count, best, lastEvaluated }
+  items: [{ itemId, date, milestone }]  equipped: { head, face, neck, room:[...] }
+  ```
+- 固定予定：曜日ごとの `schoolEnd`（がっこう＝schoolStart〜下校）と `events`。日ごとの上書きは `overrides`（デフォルトは変えない）
+- 判定（evaluateDays）：`lastEvaluated` の翌日から、締め時刻を過ぎた日まで順番に判定（開かなかった日もさかのぼる）
+  - やることなし → 何もしない / 全部おわった → 連続+1（マイルストーンならアイテム）/ 残りあり → 連続0・ひよこ泣く
+  - 判定済みの日は配置の変更不可。おわったにするとご飯はもらえる（連続には影響しない）
+- ご飯：おわった→ food+1（1つのやることにつき1回だけ）。あげると fedCount+1、crying=false
+- 成長段階：fedCount 0/10/25/50/100/200
+- マイルストーン：settings.milestones と、最後の値以降は milestoneEvery ごと
+- テスト時の時刻は Playwright の `page.clock` で動かす（アプリ側に特別なフックは不要）
+
+## 進捗
+- [x] 骨組み（index.html / css / app.js / store / logic）
+- [x] タイムライン＋ドラッグ（plan.js）
+- [x] ひよこ（chick.js / panel.js：SVG・成長・ご飯・泣く）
+- [x] みち（road.js）＋演出（celebrate.js）
+- [x] アイテムSVG（items.js, Sonnet作）・コレクション（collection.js）
+- [x] 設定画面・バックアップ（settings.js）
+- [x] PWA（manifest / sw.js / icons / netlify.toml）
+- [x] 単体テスト（判定ロジック）21件 合格
+- [x] Playwright WebKit iPad テスト（Sonnet）21件 合格（`npm test`、事前に `npm run serve`）
+- [ ] 公開：ユーザーはNetlify/トークンを知らない → GitHub Pages（mainにマージ、URL https://byshirahase-dot.github.io/ipad-photo-frame/piyo-planner/ ）を提案し、mainへのマージ許可待ち

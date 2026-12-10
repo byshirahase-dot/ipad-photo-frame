@@ -1,0 +1,11 @@
+{
+  "name": "piyo-planner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "http-server . -p 8080 -c-1 -s",
+    "test:unit": "TZ=Asia/Tokyo node --test tests/unit/*.test.js",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.js",
+    "test": "npm run test:unit && npm run test:e2e"
+  }
+}
