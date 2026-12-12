@@ -900,23 +900,21 @@ test('v6: ＋ あたらしく つくる → よてい puts a day-only plan on th
   } finally { await context.close(); }
 });
 
-test('v7: ✨ おまかせで ならべる fills the afternoon (split into pieces), shows the list, もとに もどす undoes', async () => {
+test('v7: ✨ おまかせで ならべる fills the afternoon, shows the list, もとに もどす undoes', async () => {
   const { context, page } = await newApp();
   try {
     await page.locator('.auto-btn').tap();
     await page.locator('.modal .order-list li').first().waitFor();
-    assert.equal(await page.locator('.modal .order-list li').count(), 5, '公文×2・音読・ピアノ×2');
+    assert.equal(await page.locator('.modal .order-list li').count(), 3, '公文・音読・ピアノ');
     let d = await days(page);
-    assert.equal(d.tasks.length, 5);
-    assert.equal(d.tasks.filter((t) => t.name === '公文').length, 2);
-    assert.equal(d.tasks.filter((t) => t.name === 'ピアノ').length, 2);
+    assert.equal(d.tasks.length, 3);
     assert.ok(d.tasks.every((t) => t.start >= 15 * 60 && t.start + t.duration <= 20 * 60 + 30));
     await page.locator('.modal .btn', { hasText: 'もとに もどす' }).tap();
     d = await days(page);
     assert.equal(d.tasks.length, 0);
     await page.locator('.auto-btn').tap();
     await page.locator('.modal .btn', { hasText: 'これで いいよ' }).tap();
-    assert.equal(await page.locator('.task').count(), 5);
+    assert.equal(await page.locator('.task').count(), 3);
     assert.equal(await page.locator('.auto-btn').count(), 0, 'button hides when everything is placed');
   } finally { await context.close(); }
 });
@@ -929,20 +927,18 @@ test('v7: 👆 じゅんばんを きめる: tap in order, they line up; ひと�
     assert.match(await page.locator('.modal .dlg-title').innerText(), /さいしょは なにを やる/);
     await page.locator('.modal .pick', { hasText: '音読' }).tap();
     await page.locator('.modal .pick', { hasText: '公文' }).tap();
-    await page.locator('.modal .pick', { hasText: 'ピアノ' }).tap(); // 10ふん（わける）
+    await page.locator('.modal .pick', { hasText: 'ピアノ' }).tap();
     let d = await days(page);
     const lines = d.tasks.sort((a, b) => a.start - b.start).map((t) => [t.name, t.start, t.duration]);
-    assert.deepEqual(lines, [['音読', 900, 10], ['公文', 915, 15], ['ピアノ', 935, 10]]);
-    assert.match(await page.locator('.modal .pick', { hasText: 'ピアノ' }).innerText(), /^ピアノ\s+10ふん$/);
+    assert.deepEqual(lines, [['音読', 900, 10], ['公文', 915, 30], ['ピアノ', 950, 20]]);
+    assert.match(await page.locator('.modal .dlg-title').innerText(), /ぜんぶ ならべたよ/);
     await page.locator('.modal .btn', { hasText: 'ひとつ もどす' }).tap();
     d = await days(page);
     assert.equal(d.tasks.length, 2);
+    assert.match(await page.locator('.modal .pick', { hasText: 'ピアノ' }).innerText(), /^ピアノ\s+20ふん$/);
     await page.locator('.modal .pick', { hasText: 'ピアノ' }).tap();
-    await page.locator('.modal .pick', { hasText: 'ピアノ' }).tap();
-    await page.locator('.modal .pick', { hasText: '公文' }).tap();
-    assert.match(await page.locator('.modal .dlg-title').innerText(), /ぜんぶ ならべたよ/);
     await page.locator('.modal .btn', { hasText: 'おしまい' }).tap();
-    assert.equal(await page.locator('.task').count(), 5);
+    assert.equal(await page.locator('.task').count(), 3);
   } finally { await context.close(); }
 });
 
@@ -961,7 +957,7 @@ test('v8: after everything is placed, 🔄 ならべなおす → おまかせ r
     await page.locator('.redo-btn').tap();
     await page.locator('.modal .auto-choice').tap();
     await page.locator('.modal .order-list li').first().waitFor();
-    assert.equal(await page.locator('.modal .order-list li').count(), 5, 'split into pieces again');
+    assert.equal(await page.locator('.modal .order-list li').count(), 3, 'all three again');
     await page.locator('.modal .btn', { hasText: 'もとに もどす' }).tap();
     assert.deepEqual((await days(page)).tasks.map((t) => [t.name, t.start]).sort(), before);
     // じゅんばんを きめる で ならべなおす
@@ -971,7 +967,7 @@ test('v8: after everything is placed, 🔄 ならべなおす → おまかせ r
     await page.locator('.modal .pick', { hasText: 'ピアノ' }).tap();
     await page.locator('.modal .pick', { hasText: '公文' }).tap();
     const d = (await days(page)).tasks.sort((a, b) => a.start - b.start).map((t) => [t.name, t.start, t.duration]);
-    assert.deepEqual(d, [['ピアノ', 900, 10], ['公文', 915, 15]]);
+    assert.deepEqual(d, [['ピアノ', 900, 20], ['公文', 925, 30]]);
     await page.locator('.modal .btn', { hasText: 'もとに もどす' }).tap();
     assert.deepEqual((await days(page)).tasks.map((t) => [t.name, t.start]).sort(), before);
   } finally { await context.close(); }

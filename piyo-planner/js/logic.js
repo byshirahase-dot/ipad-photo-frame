@@ -470,15 +470,12 @@ export function autoStart(state, k, nowMin = null) {
   if (nowMin != null) t = Math.max(t, Math.ceil(nowMin / SNAP) * SNAP);
   return Math.max(t, s.viewStart);
 }
-const MAX_PIECE = 20; // おまかせで わける ときの 1回の ながさの めやす
-const MIN_PIECE = 10; // すきまに いれる ときの いちばん みじかい ながさ
-/** のこりの時間を わける：chunk が あれば その長さ／20分いじょうは 10〜20分くらいずつ（30→15+15, 20→10+10, 45→15×3） */
+const MIN_PIECE = SNAP; // すきまに いれる ときの いちばん みじかい ながさ（5分）
+/** のこりの時間：ふつうは まるごと（すきまに はいらなければ placeNext が きる）。chunk が あれば その長さずつ */
 export function piecesOf(day, todo) {
   const rem = unplacedMin(day, todo);
   if (rem <= 0) return [];
-  let size = rem;
-  if (todo.chunk && todo.chunk < rem) size = todo.chunk;
-  else if (rem >= 2 * MIN_PIECE) size = Math.ceil(rem / Math.max(2, Math.ceil(rem / MAX_PIECE)) / SNAP) * SNAP;
+  const size = todo.chunk && todo.chunk < rem ? todo.chunk : rem;
   const out = [];
   for (let left = rem; left > 0; left -= size) out.push(Math.min(size, left));
   return out;
@@ -488,7 +485,7 @@ export function findSlot(state, k, duration, from, until) {
   for (let t = Math.ceil(from / SNAP) * SNAP; t + duration <= until; t += SNAP) if (canPlace(state, k, t, duration)) return t;
   return null;
 }
-/** ひとつ おく：cursor 以降の あいている ところへ。すきまが みじかければ はいるぶん だけ おく（のこりは あとで）。だめなら null */
+/** ひとつ おく：cursor 以降の あいている ところへ。すきまが みじかければ はいるぶん だけ（5分いじょう）おく（のこりは あとで）。だめなら null */
 export function placeNext(state, k, todo, want, cursor) {
   const until = state.settings.closeTime;
   const min = Math.min(want, MIN_PIECE);
@@ -502,7 +499,7 @@ export function placeNext(state, k, todo, want, cursor) {
 /** つぎに おく 時刻のめやす（さいごに おいた ブロックの おわり＋やすみ） */
 export const nextCursor = (state, block) => block.start + block.duration + (state.settings.autoGap ?? 5);
 
-/** おまかせ：のこっている やることを わけて、じゅんばんに あいている時間へ（同じものは つづけない・すきまにも はいるぶん いれる） */
+/** おまかせ：のこっている やることを ならび順に あいている時間へ。すきまに はいらない ときだけ きって、のこりは つぎの あき時間へ */
 export function autoSchedule(state, k, nowMin = null) {
   const day = getDay(state, k);
   const queue = day.todos.map((t, i) => ({ t, i, pieces: piecesOf(day, t) })).filter((x) => x.pieces.length);
