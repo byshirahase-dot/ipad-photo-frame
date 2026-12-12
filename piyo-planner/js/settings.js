@@ -30,20 +30,25 @@ export function renderSettings(root, ctx) {
           <td><button class="btn btn-danger mini" data-del-ev="${i}">削除</button></td></tr>`).join('')}
       </tbody></table>
       <button class="btn" id="add-ev">＋ 予定を追加（${DAY_LABEL[selDay]}曜日）</button>
+      <h3 class="sub-h">${DAY_LABEL[selDay]}曜日の「きょうやること」（最初から入るもの）</h3>
+      <div class="preset-chips">${st.templates.filter((t) => t.kind !== 'life').map((t) => `<button class="preset ${(w.presets || []).includes(t.id) ? 'on' : ''}" data-preset="${t.id}" style="--c:${t.color}">${esc(t.name)}</button>`).join('')}</div>
+      <p class="note">タップで入れる／外す。その日を初めて開いたときに入ります。前の日に終わらなかった分は、締めの時刻のあと次の日に自動で入ります。</p>
       <p class="note">ここを変えても、すでに「その日だけ」変えた日はそのままです。</p>
     </div>
 
     <div class="card">
       <h2>やることテンプレート</h2>
-      <table class="tp-table"><thead><tr><th>色</th><th>名前</th><th>分</th><th>並べ替え</th><th></th></tr></thead><tbody>
+      <table class="tp-table"><thead><tr><th>色</th><th>名前</th><th>分</th><th>種類</th><th>並べ替え</th><th></th></tr></thead><tbody>
         ${st.templates.map((t, i) => `<tr data-tp="${i}">
           <td><button class="swatch" data-color="${i}" style="background:${t.color}" aria-label="色を変える"></button></td>
           <td><input type="text" data-f="name" value="${esc(t.name)}"></td>
           <td><input type="number" min="5" max="240" step="5" data-f="duration" value="${t.duration}" inputmode="numeric"></td>
+          <td><button class="btn mini kind-btn" data-kind="${i}">${t.kind === 'life' ? '生活' : '勉強'}</button></td>
           <td class="nowrap"><button class="btn mini" data-up="${i}" ${i === 0 ? 'disabled' : ''}>▲</button><button class="btn mini" data-down="${i}" ${i === st.templates.length - 1 ? 'disabled' : ''}>▼</button></td>
           <td><button class="btn btn-danger mini" data-del-tp="${i}">削除</button></td></tr>`).join('')}
       </tbody></table>
       <button class="btn" id="add-tp">＋ テンプレートを追加</button>
+      <p class="note">「勉強」は「やること」の候補になり、終わったらごはんがもらえます。「生活」（ごはん・お風呂・移動など）は時間に置くだけで、連続記録には数えません。</p>
     </div>
 
     <div class="card">
@@ -123,16 +128,32 @@ export function renderSettings(root, ctx) {
     tp.color = COLORS[(COLORS.indexOf(tp.color) + 1) % COLORS.length];
     rerender();
   }));
+  root.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.preset;
+    w.presets ||= [];
+    w.presets = w.presets.includes(id) ? w.presets.filter((x) => x !== id) : [...w.presets, id];
+    rerender();
+  }));
+  root.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => {
+    const tp = st.templates[Number(b.dataset.kind)];
+    tp.kind = tp.kind === 'life' ? 'todo' : 'life';
+    if (tp.kind === 'life') for (let d = 0; d < 7; d++) st.weekly[d].presets = (st.weekly[d].presets || []).filter((x) => x !== tp.id);
+    rerender();
+  }));
   const swap = (i, j) => { const a = st.templates; [a[i], a[j]] = [a[j], a[i]]; rerender(); };
   root.querySelectorAll('[data-up]').forEach((b) => b.addEventListener('click', () => { const i = Number(b.dataset.up); swap(i, i - 1); }));
   root.querySelectorAll('[data-down]').forEach((b) => b.addEventListener('click', () => { const i = Number(b.dataset.down); swap(i, i + 1); }));
   root.querySelectorAll('[data-del-tp]').forEach((b) => b.addEventListener('click', async () => {
     const tp = st.templates[Number(b.dataset.delTp)];
     const ok = await ctx.modal({ html: `<p>「${esc(tp.name)}」を削除しますか？</p>`, buttons: [{ label: 'やめる', value: false }, { label: '削除', cls: 'btn-danger', value: true }] });
-    if (ok === true) { st.templates.splice(st.templates.indexOf(tp), 1); rerender(); }
+    if (ok === true) {
+      st.templates.splice(st.templates.indexOf(tp), 1);
+      for (let d = 0; d < 7; d++) st.weekly[d].presets = (st.weekly[d].presets || []).filter((x) => x !== tp.id);
+      rerender();
+    }
   }));
   $('#add-tp').addEventListener('click', () => {
-    st.templates.push({ id: uid('tp'), name: 'あたらしいやること', duration: 15, color: COLORS[st.templates.length % COLORS.length] });
+    st.templates.push({ id: uid('tp'), name: 'あたらしいやること', duration: 15, color: COLORS[st.templates.length % COLORS.length], kind: 'todo' });
     rerender();
   });
 

@@ -60,4 +60,20 @@
 - [x] PWA（manifest / sw.js / icons / netlify.toml）
 - [x] 単体テスト（判定ロジック）21件 合格
 - [x] Playwright WebKit iPad テスト（Sonnet）21件 合格（`npm test`、事前に `npm run serve`）
-- [ ] 公開：ユーザーはNetlify/トークンを知らない → GitHub Pages（mainにマージ、URL https://byshirahase-dot.github.io/ipad-photo-frame/piyo-planner/ ）を提案し、mainへのマージ許可待ち
+- [x] 公開：GitHub Pages（mainにマージ済み 4c31138、ビルド成功）https://byshirahase-dot.github.io/ipad-photo-frame/piyo-planner/
+  - 更新するときは作業ブランチで直してテスト → ユーザーの許可を得て main にマージ → Pagesが自動で再公開
+
+## v2 変更（2026-12-12 ユーザー要望）
+- 「きょうやること」トレイ（左上）と「こうほ／せいかつ」（左下）を分けた
+  - day.todos = [{id,name,color,total,rewarded,chunk?,carriedFrom?}] ／ day.tasks = タイムラインのブロック {todoId|null, kind:'todo'|'life'}
+  - こうほ → トレイ（または直接タイムライン）、トレイ → タイムライン。ブロックを左の列にもどすと外れる
+- 曜日ごとのプリセット：weekly[w].presets = [templateId]。その日を初めて開いたとき ensureDay() で入る（day.init）
+- 終わらなかった分：締めの判定で失敗した日の のこり時間を、次の日の todos に carriedFrom つきで追加
+- 分割：ブロックを短くする／「はんぶんに わける」→ のこりはトレイへ。トレイの項目をタップ→「いっかいに おく じかん」(todo.chunk)
+- ごはん：やること（todo）が全部の時間「おわった」になったら +1（分割しても1つ）
+- 判定：todos が0なら何もしない／全部完了で+1／残りがあればリセット
+- せいかつ（kind:'life'）：おひるごはん・ばんごはん・おふろ・いどう・おやつ。置くだけ、判定やごはんに関係なし
+- 豆知識：js/trivia.js（Sonnet作）triviaFor(dateKey) でその日の1つ。ひよこパネルに表示
+- 保存データは version 2。v1 は normalizeState() で自動変換
+
+- v2 テスト：unit 52件・e2e 31件 合格（Sonnetが更新）。main への反映（公開）はユーザーの許可待ち

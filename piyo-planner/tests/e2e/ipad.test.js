@@ -106,21 +106,41 @@ async function geo(page, showMin) {
 }
 const yOf = (g, min) => g.top + (min - g.vs) * PPM;
 async function center(page, sel) {
+  await page.locator(sel).first().scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {}); // アニメ中の要素は そのまま
   const b = await page.locator(sel).first().boundingBox();
   return { x: b.x + b.width / 2, y: b.y + b.height / 2, box: b };
 }
 const chipSel = (name) => `.chip:has(.chip-name:text-is("${name}"))`;
-/** パレットのチップを min の時刻にドロップ（掴み位置 grabY を補正） */
-async function dragChipTo(page, name, min, { touch = true, release = true, dur = 30 } = {}) {
+const todoSel = (name) => `.todo:has(.todo-name:text-is("${name}"))`;
+/** 要素の中心から、timeline の min の時刻へドラッグ（掴み位置 grabY を補正） */
+async function dragSelTo(page, sel, min, { touch = true, release = true, dur = 30 } = {}) {
+  const c = await center(page, sel);
   const g = await geo(page, min);
-  const c = await center(page, chipSel(name));
   const grabY = Math.min(22, (dur * PPM) / 2);
   const to = { x: g.left + g.width / 2, y: yOf(g, min) + grabY };
   if (touch) await dragTo(page, { x: c.x, y: c.y }, to, { release });
   else await mouseDrag(page, { x: c.x, y: c.y }, to);
   return to;
 }
-const tasks = async (page, key = MON) => (await state(page)).days[key]?.tasks || [];
+/** トレイのやること（name）を min の時刻へ（dur は 1回に置く長さ） */
+const dragTodoTo = (page, name, min, opts = {}) => dragSelTo(page, todoSel(name), min, opts);
+/** こうほ／せいかつのチップを min の時刻へ */
+const dragChipTo = (page, name, min, opts = {}) => dragSelTo(page, chipSel(name), min, opts);
+/** チップを きょうやること（トレイ）へ */
+async function dragChipToTray(page, name) {
+  const c = await center(page, chipSel(name));
+  const t = await page.locator('.today-panel').boundingBox();
+  await dragTo(page, { x: c.x, y: c.y }, { x: t.x + t.width / 2, y: t.y + t.height / 2 });
+}
+/** ブロックを 左の列にもどす */
+async function dragBlockToLeft(page, sel) {
+  const b = await page.locator(sel).first().boundingBox();
+  const l = await page.locator('.left').boundingBox();
+  await dragTo(page, { x: b.x + b.width / 3, y: b.y + Math.min(15, b.height / 2) }, { x: l.x + l.width / 2, y: l.y + 60 });
+}
+const days = async (page, key = MON) => (await state(page)).days[key] || { todos: [], tasks: [] };
+const tasks = async (page, key = MON) => (await days(page, key)).tasks;
+const todos = async (page, key = MON) => (await days(page, key)).todos;
 /** アニメーション中の要素は actionability で止まるので、座標で直接タップ */
 async function tapAt(page, sel) {
   const c = await center(page, sel);
@@ -134,9 +154,21 @@ async function dismissModals(page) {
     await page.waitForTimeout(50);
   }
 }
-async function placeAndComplete(page, name = '公文') {
-  await page.locator(chipSel(name)).tap();
-  await page.locator('.task .check').first().tap();
+/** トレイのやることを タップ → 「あいている じかんに おく」 */
+async function quickPlaceTodo(page, name) {
+  await tapAt(page, todoSel(name));
+  await page.locator('.modal .btn', { hasText: 'あいている じかんに おく' }).tap();
+  await page.waitForFunction(() => !document.querySelector('.modal-backdrop'));
+}
+/** その日の やることを ぜんぶ 置いて ぜんぶ おわった にする（なければ 音読 を足す） */
+async function completeAll(page) {
+  if (!(await page.locator('.todo').count())) await page.locator(chipSel('音読')).tap();
+  for (let i = 0; i < 10; i++) {
+    const n = await page.locator('.todo.has-rest').count();
+    if (!n) break;
+    await quickPlaceTodo(page, await page.locator('.todo.has-rest .todo-name').first().innerText());
+  }
+  while (await page.locator('.task:not(.life):not(.done) .check').count()) await page.locator('.task:not(.life):not(.done) .check').first().tap();
 }
 /** 時刻を進めて 30秒ごとの判定を走らせる */
 async function jumpTo(ctx, when) {
@@ -145,35 +177,65 @@ async function jumpTo(ctx, when) {
 }
 
 // ======================================================================
-test('drag palette chip (公文) onto 16:00 stores start=960 duration=30 and shows the block', async () => {
+test('Monday: presets 公文/音読/ピアノ appear in the tray, nothing on the timeline yet', async () => {
   const { context, page, errors } = await newApp();
   try {
-    await dragChipTo(page, '公文', 16 * 60);
+    assert.deepEqual(await page.locator('.todo .todo-name').allInnerTexts(), ['公文', '音読', 'ピアノ']);
+    assert.match(await page.locator(todoSel('公文')).innerText(), /のこり 30ふん/);
+    assert.equal(await page.locator('.task').count(), 0);
+    const d = await days(page);
+    assert.equal(d.init, true);
+    assert.deepEqual(d.todos.map((t) => [t.name, t.total, t.rewarded]), [['公文', 30, false], ['音読', 10, false], ['ピアノ', 20, false]]);
+    assert.match(await page.locator('.day-status').innerText(), /0.*\/.*3/);
+    // こうほ: せいかつ chips come first
+    const names = await page.locator('.palette .chip .chip-name').allInnerTexts();
+    assert.match(names[0], /おひるごはん/);
+    assert.equal(await page.locator('.palette .chip.life').count(), 5);
+    assert.equal(names.findIndex((n) => /公文/.test(n)) > 4, true);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('weekend: no presets (Sunday tray is empty)', async () => {
+  const { context, page } = await newApp({ time: jst('2026-12-06T10:00:00') });
+  try {
+    assert.equal(await page.locator('.todo').count(), 0);
+    assert.equal((await days(page, '2026-12-06')).todos.length, 0);
+  } finally { await context.close(); }
+});
+
+test('drag a tray todo (公文) onto 16:00: block stored, tray shows all placed', async () => {
+  const { context, page, errors } = await newApp();
+  try {
+    await dragTodoTo(page, '公文', 16 * 60);
     const t = await tasks(page);
     assert.equal(t.length, 1);
-    assert.deepEqual([t[0].name, t[0].start, t[0].duration, t[0].done], ['公文', 960, 30, false]);
+    assert.deepEqual([t[0].name, t[0].start, t[0].duration, t[0].done, t[0].kind], ['公文', 960, 30, false, 'todo']);
+    assert.equal(t[0].todoId, (await todos(page))[0].id);
     await page.locator('.task').first().waitFor();
     const b = await page.locator('.task').first().boundingBox();
     const g = await geo(page);
     assert.ok(Math.abs(b.y - yOf(g, 960)) < 2 && Math.abs(b.height - 90) < 2, 'block geometry');
+    assert.match(await page.locator(todoSel('公文')).innerText(), /ぜんぶ おいたよ/);
+    assert.ok(await page.locator(todoSel('公文')).evaluate((e) => e.classList.contains('all-placed')));
     assert.ok((await page.evaluate(() => window.__touchEvents)) > 5, 'touch events were dispatched');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
 
-test('the same drag also works with a real mouse', async () => {
+test('the same tray drag also works with a real mouse', async () => {
   const { context, page } = await newApp();
   try {
-    await dragChipTo(page, '音読', 15 * 60 + 30, { touch: false, dur: 10 });
+    await dragTodoTo(page, '音読', 15 * 60 + 30, { touch: false, dur: 10 });
     const t = await tasks(page);
-    assert.deepEqual([t[0]?.name, t[0]?.start], ['音読', 930]);
+    assert.deepEqual([t[0]?.name, t[0]?.start, t[0]?.duration], ['音読', 930, 10]);
   } finally { await context.close(); }
 });
 
-test('dropping onto 忍者ナイン (17:00) is rejected; preview shows ng while hovering', async () => {
+test('overlap preview: .ng on 忍者ナイン (17:00) and on school; .ok on a free spot', async () => {
   const { context, page } = await newApp();
   try {
-    const to = await dragChipTo(page, '公文', 17 * 60, { release: false });
+    const to = await dragTodoTo(page, '公文', 17 * 60, { release: false });
     const pv = page.locator('.preview');
     assert.ok(await pv.evaluate((e) => e.classList.contains('ng')));
     assert.ok(await pv.locator('.pv-ng').isVisible());
@@ -181,31 +243,23 @@ test('dropping onto 忍者ナイン (17:00) is rejected; preview shows ng while 
     await release_(page, to);
     assert.equal((await tasks(page)).length, 0);
     assert.equal(await page.locator('.task').count(), 0);
-    // and a valid spot shows .ok
-    const to2 = await dragChipTo(page, '公文', 16 * 60, { release: false });
+    const to2 = await dragTodoTo(page, '公文', 16 * 60, { release: false });
     assert.ok(await page.locator('.preview').evaluate((e) => e.classList.contains('ok') && !e.classList.contains('ng')));
     await release_(page, to2);
     assert.equal((await tasks(page)).length, 1);
-  } finally { await context.close(); }
-});
-
-test('drop on the school block is rejected too', async () => {
-  const { context, page } = await newApp();
-  try {
-    await dragChipTo(page, '公文', 14 * 60);
-    assert.equal((await tasks(page)).length, 0);
+    await dragTodoTo(page, '音読', 14 * 60, { dur: 10 });
+    assert.equal((await tasks(page)).length, 1, 'school drop rejected');
   } finally { await context.close(); }
 });
 
 test('move an existing block to another time', async () => {
   const { context, page } = await newApp();
   try {
-    await dragChipTo(page, '公文', 16 * 60);
+    await dragTodoTo(page, '公文', 16 * 60);
     const g = await geo(page, 17 * 60 + 30);
     const b = await page.locator('.task').first().boundingBox();
     const from = { x: b.x + b.width / 3, y: b.y + 15 };
     const to = { x: from.x, y: yOf(g, 18 * 60) + 15 };
-    // ブロックが見える位置に再スクロールしたので座標を取り直す
     const b2 = await page.locator('.task').first().boundingBox();
     await dragTo(page, { x: from.x, y: b2.y + 15 }, to);
     const t = await tasks(page);
@@ -214,62 +268,80 @@ test('move an existing block to another time', async () => {
   } finally { await context.close(); }
 });
 
-test('resize via .grip snaps to 5 min (to 45 min)', async () => {
+test('resize via .grip: shorter returns the rest to the tray, longer raises the total (5 min snap, blocked by 忍者)', async () => {
   const { context, page } = await newApp();
   try {
-    await dragChipTo(page, '公文', 15 * 60); // 15:00-15:30
-    const grip = await center(page, '.task .grip');
-    const g = await geo(page);
-    // 15:44 -> 45ふん (5分きざみ)
+    await dragTodoTo(page, '公文', 15 * 60); // 15:00-15:30
+    let grip = await center(page, '.task .grip');
+    let g = await geo(page);
+    await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 15 * 60 + 14) }); // -> 15 ふん
+    let t = (await tasks(page))[0];
+    assert.equal(t.duration, 15);
+    let td = (await todos(page))[0];
+    assert.equal(td.total, 30);
+    assert.match(await page.locator(todoSel('公文')).innerText(), /のこり 15ふん/);
+    // ながくする: 15:44 -> 45 ふん, total が 45 に
+    grip = await center(page, '.task .grip');
+    g = await geo(page);
     await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 15 * 60 + 44) });
-    const t = await tasks(page);
-    assert.equal(t[0].duration, 45);
-    assert.equal(t[0].start, 900);
-    // 重なるところ(16:30 忍者)までは のばせない
-    const grip2 = await center(page, '.task .grip');
-    const g2 = await geo(page);
-    await dragTo(page, { x: grip2.x, y: grip2.y }, { x: grip2.x, y: yOf(g2, 16 * 60 + 45) });
+    assert.equal((await tasks(page))[0].duration, 45);
+    assert.equal((await todos(page))[0].total, 45);
+    assert.match(await page.locator(todoSel('公文')).innerText(), /ぜんぶ おいたよ/);
+    // 忍者ナイン(16:30)までは のばせない
+    grip = await center(page, '.task .grip');
+    g = await geo(page);
+    await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 16 * 60 + 45) });
     assert.equal((await tasks(page))[0].duration, 45);
   } finally { await context.close(); }
 });
 
-test('drag a block back onto the palette removes it', async () => {
+test('ピアノ: set chunk 10 in the tray dialog, place two 10-min pieces at different times (1/2, 2/2)', async () => {
   const { context, page } = await newApp();
   try {
-    await dragChipTo(page, '公文', 16 * 60);
-    const b = await page.locator('.task').first().boundingBox();
-    const p = await page.locator('.palette').boundingBox();
-    await dragTo(page, { x: b.x + 40, y: b.y + 20 }, { x: p.x + p.width / 2, y: p.y + 100 });
-    assert.equal((await tasks(page)).length, 0);
-    assert.equal(await page.locator('.task').count(), 0);
-  } finally { await context.close(); }
-});
-
-test('tap a chip quick-places it at the first free slot', async () => {
-  const { context, page } = await newApp();
-  try {
-    await page.locator(chipSel('公文')).tap();
+    await tapAt(page, todoSel('ピアノ'));
+    await page.locator('.modal').waitFor();
+    assert.match(await page.locator('.modal').innerText(), /いっかいに おく じかん/);
+    await page.locator('.modal .dur[data-d="10"]').tap();
+    assert.equal((await todos(page)).find((x) => x.name === 'ピアノ').chunk, 10);
+    await page.locator('.modal .btn', { hasText: 'とじる' }).tap();
+    await page.waitForFunction(() => !document.querySelector('.modal-backdrop'));
+    assert.match(await page.locator(todoSel('ピアノ')).innerText(), /10ふんずつ/);
+    await dragTodoTo(page, 'ピアノ', 15 * 60, { dur: 10 });
     let t = await tasks(page);
-    assert.equal(t.length, 1);
-    assert.equal(t[0].start, 15 * 60); // after school
-    await page.locator(chipSel('音読')).tap();
-    t = await tasks(page);
-    assert.equal(t[1].start, 15 * 60 + 30);
-    assert.equal(await page.locator('.task').count(), 2);
+    assert.deepEqual(t.map((x) => [x.name, x.start, x.duration]), [['ピアノ', 900, 10]]);
+    assert.match(await page.locator(todoSel('ピアノ')).innerText(), /のこり 10ふん/);
+    await dragTodoTo(page, 'ピアノ', 16 * 60, { dur: 10 });
+    t = (await tasks(page)).sort((a, b) => a.start - b.start);
+    assert.deepEqual(t.map((x) => [x.start, x.duration]), [[900, 10], [960, 10]]);
+    assert.match(await page.locator(todoSel('ピアノ')).innerText(), /ぜんぶ おいたよ/);
+    assert.deepEqual(await page.locator('.task .part').allInnerTexts(), ['1/2', '2/2']);
   } finally { await context.close(); }
 });
 
-test('tap .check -> done + food 1; tap .food -> fedCount 1', async () => {
+test('check both ピアノ pieces: food becomes 1 only after the second; undo reverts; feed', async () => {
   const { context, page } = await newApp();
   try {
-    await page.locator(chipSel('公文')).tap();
-    await page.locator('.task .check').tap();
-    let s = await state(page);
-    assert.equal(s.days[MON].tasks[0].done, true);
-    assert.equal(s.chick.food, 1);
+    await tapAt(page, todoSel('ピアノ'));
+    await page.locator('.modal .dur[data-d="10"]').tap();
+    await page.locator('.modal .btn', { hasText: 'とじる' }).tap();
+    await page.waitForFunction(() => !document.querySelector('.modal-backdrop'));
+    await dragTodoTo(page, 'ピアノ', 15 * 60, { dur: 10 });
+    await dragTodoTo(page, 'ピアノ', 16 * 60, { dur: 10 });
+    await page.locator('.task:not(.done) .check').first().tap();
+    assert.equal((await state(page)).chick.food, 0, 'one piece is not enough');
+    assert.equal(await page.locator('.task.done').count(), 1);
+    await page.locator('.task:not(.done) .check').first().tap();
+    assert.equal((await state(page)).chick.food, 1);
+    assert.ok((await todos(page)).find((x) => x.name === 'ピアノ').rewarded);
+    assert.ok(await page.locator(todoSel('ピアノ')).evaluate((e) => e.classList.contains('complete')));
+    // undo one piece -> ごはん もどる
+    await page.locator('.task.done .check').first().tap();
+    assert.equal((await state(page)).chick.food, 0);
+    await page.locator('.task:not(.done) .check').first().tap();
+    assert.equal((await state(page)).chick.food, 1);
     await tapAt(page, '.food');
     await page.waitForFunction(() => window.__piyo.state.chick.fedCount === 1);
-    s = await state(page);
+    const s = await state(page);
     assert.deepEqual([s.chick.food, s.chick.fedCount], [0, 1]);
   } finally { await context.close(); }
 });
@@ -277,8 +349,7 @@ test('tap .check -> done + food 1; tap .food -> fedCount 1', async () => {
 test('drag a .food onto .chick-stage feeds the chick', async () => {
   const { context, page } = await newApp();
   try {
-    await page.locator(chipSel('公文')).tap();
-    await page.locator('.task .check').tap();
+    await completeOne(page, '公文');
     const f = await center(page, '.food');
     const c = await center(page, '.chick-stage');
     await dragTo(page, f, c);
@@ -286,18 +357,128 @@ test('drag a .food onto .chick-stage feeds the chick', async () => {
     assert.equal((await state(page)).chick.food, 0);
   } finally { await context.close(); }
 });
+async function completeOne(page, name) {
+  await quickPlaceTodo(page, name);
+  await page.locator('.task .check').first().tap();
+  assert.equal((await state(page)).chick.food, 1);
+}
 
-test('あした: place a task for tomorrow', async () => {
+test('block dialog "✂ はんぶんに わける": half stays, the rest returns to the tray and can be placed again', async () => {
+  const { context, page } = await newApp();
+  try {
+    await dragTodoTo(page, '公文', 15 * 60);
+    await tapAt(page, '.task .block-main');
+    await page.locator('.modal .btn', { hasText: 'はんぶんに わける' }).tap();
+    await page.waitForFunction(() => !document.querySelector('.modal-backdrop'));
+    assert.equal((await tasks(page))[0].duration, 15);
+    assert.equal((await todos(page))[0].total, 30);
+    assert.match(await page.locator(todoSel('公文')).innerText(), /のこり 15ふん/);
+    await dragTodoTo(page, '公文', 16 * 60, { dur: 15 });
+    const t = (await tasks(page)).sort((a, b) => a.start - b.start);
+    assert.deepEqual(t.map((x) => [x.start, x.duration]), [[900, 15], [960, 15]]);
+    assert.deepEqual(await page.locator('.task .part').allInnerTexts(), ['1/2', '2/2']);
+  } finally { await context.close(); }
+});
+
+test('drag a block back onto the left column removes the block; the todo stays in the tray', async () => {
+  const { context, page } = await newApp();
+  try {
+    await dragTodoTo(page, '公文', 16 * 60);
+    assert.equal((await tasks(page)).length, 1);
+    await dragBlockToLeft(page, '.task');
+    assert.equal((await tasks(page)).length, 0);
+    assert.equal(await page.locator('.task').count(), 0);
+    assert.equal((await todos(page)).length, 3);
+    assert.match(await page.locator(todoSel('公文')).innerText(), /のこり 30ふん/);
+  } finally { await context.close(); }
+});
+
+test('tap a tray todo -> 「やることから けす」 removes it (and its blocks)', async () => {
+  const { context, page } = await newApp();
+  try {
+    await dragTodoTo(page, '音読', 16 * 60, { dur: 10 });
+    await tapAt(page, todoSel('音読'));
+    await page.locator('.modal .btn', { hasText: 'やることから けす' }).tap();
+    await page.waitForFunction(() => !document.querySelector('.modal-backdrop'));
+    assert.deepEqual((await todos(page)).map((x) => x.name), ['公文', 'ピアノ']);
+    assert.equal((await tasks(page)).length, 0);
+    assert.equal(await page.locator('.todo').count(), 2);
+  } finally { await context.close(); }
+});
+
+test('tap 「あいている じかんに おく」 places the todo right after school', async () => {
+  const { context, page } = await newApp();
+  try {
+    await quickPlaceTodo(page, '公文');
+    await quickPlaceTodo(page, '音読');
+    const t = await tasks(page);
+    assert.deepEqual(t.map((x) => [x.name, x.start]), [['公文', 900], ['音読', 930]]);
+  } finally { await context.close(); }
+});
+
+test('drag a candidate chip (計算プリント) into the tray adds a todo, no block', async () => {
+  const { context, page } = await newApp();
+  try {
+    await dragChipToTray(page, '計算プリント');
+    const d = await days(page);
+    assert.equal(d.todos.length, 4);
+    assert.deepEqual([d.todos[3].name, d.todos[3].total], ['計算プリント', 15]);
+    assert.equal(d.tasks.length, 0);
+    await page.locator(todoSel('計算プリント')).waitFor();
+    // tap on a study chip also adds to the tray
+    await page.locator(chipSel('漢字ノート')).tap();
+    assert.equal((await todos(page)).length, 5);
+  } finally { await context.close(); }
+});
+
+test('drag a candidate chip straight onto the timeline adds todo + block', async () => {
+  const { context, page } = await newApp();
+  try {
+    await dragChipTo(page, 'フォトン', 16 * 60, { dur: 20 });
+    const d = await days(page);
+    assert.equal(d.todos.length, 4);
+    const td = d.todos.find((x) => x.name === 'フォトン');
+    assert.equal(td.total, 20);
+    assert.deepEqual(d.tasks.map((x) => [x.name, x.start, x.duration, x.todoId === td.id]), [['フォトン', 960, 20, true]]);
+    assert.match(await page.locator(todoSel('フォトン')).innerText(), /ぜんぶ おいたよ/);
+    assert.equal(await page.locator('.task .check').count(), 1);
+  } finally { await context.close(); }
+});
+
+test('life chip (おやつ): block without check, no todo, not counted', async () => {
+  const { context, page } = await newApp();
+  try {
+    await dragChipTo(page, 'おやつ', 16 * 60, { dur: 15 });
+    const d = await days(page);
+    assert.equal(d.todos.length, 3, 'no todo added');
+    assert.deepEqual(d.tasks.map((x) => [x.name, x.kind, x.todoId, x.start, x.duration]), [['おやつ', 'life', null, 960, 15]]);
+    const blk = page.locator('.task.life');
+    assert.equal(await blk.count(), 1);
+    assert.equal(await blk.locator('.check').count(), 0);
+    assert.match(await blk.innerText(), /おやつ/);
+    assert.match(await page.locator('.day-status').innerText(), /0.*\/.*3/);
+    // tap quick-places a life chip; removing by drag to the left works too
+    await page.locator(chipSel('おふろ')).tap();
+    assert.equal((await tasks(page)).length, 2);
+    await dragBlockToLeft(page, '.task.life');
+    assert.equal((await tasks(page)).length, 1);
+    assert.equal((await state(page)).chick.food, 0);
+  } finally { await context.close(); }
+});
+
+test('あした: Tuesday presets are materialised, can plan, no check for tomorrow', async () => {
   const { context, page } = await newApp();
   try {
     await page.locator('.seg-btn[data-day="1"]').tap();
     await page.waitForFunction(() => window.__piyo.ui.dayOffset === 1);
-    await dragChipTo(page, '公文', 16 * 60);
+    assert.equal(await page.locator('.todo').count(), 3);
+    assert.equal((await days(page, '2026-12-08')).init, true);
+    await dragTodoTo(page, '公文', 16 * 60);
     const s = await state(page);
     assert.equal(s.days['2026-12-08'].tasks.length, 1);
     assert.equal(s.days['2026-12-08'].tasks[0].start, 960);
-    assert.equal(s.days[MON]?.tasks?.length ?? 0, 0);
-    assert.equal(await page.locator('.check').count(), 0, 'no check for tomorrow');
+    assert.equal(s.days[MON].tasks.length, 0);
+    assert.equal(await page.locator('.check').count(), 0);
   } finally { await context.close(); }
 });
 
@@ -312,34 +493,38 @@ test('fixed event 「この日だけ けす」 removes it for that day only', as
     const s = await state(page);
     assert.deepEqual(s.days[MON].overrides['ev-ninja'], { removed: true });
     assert.equal(JSON.stringify(s.weekly), before);
-    // 来週の月曜には ある／その日の 17:00 には おけるようになった
     const r = await page.evaluate(async () => {
       const L = await import('/js/logic.js');
       const S = window.__piyo.state;
       return { next: L.fixedForDay(S, '2026-12-14').some((f) => f.id === 'ev-ninja'), today: L.canPlace(S, '2026-12-07', 17 * 60, 30), nextPlace: L.canPlace(S, '2026-12-14', 17 * 60, 30) };
     });
     assert.deepEqual(r, { next: true, today: true, nextPlace: false });
-    await dragChipTo(page, '公文', 17 * 60);
+    await dragTodoTo(page, '公文', 17 * 60);
     assert.equal((await tasks(page))[0]?.start, 1020);
-    // 「けした よてい」から もどせる
     await page.locator('[data-restore="ev-ninja"]').tap();
   } finally { await context.close(); }
 });
 
-test('add a new task via ＋ あたらしく つくる', async () => {
+test('add via ＋ あたらしく つくる: やること goes to the tray, せいかつ becomes a chip', async () => {
   const { context, page } = await newApp();
   try {
+    await page.locator('.add-btn').scrollIntoViewIfNeeded();
     await page.locator('.add-btn').tap();
     await page.locator('.modal input[name=name]').fill('としょかんの ほん');
     await page.locator('.modal .dur[data-d="20"]').tap();
     await page.locator('.modal .btn', { hasText: 'つくる' }).tap();
-    const chip = page.locator(chipSel('としょかんの ほん'));
+    await page.locator(todoSel('としょかんの ほん')).waitFor();
+    const d = await days(page);
+    assert.deepEqual([d.todos[3].name, d.todos[3].total], ['としょかんの ほん', 20]);
+    // せいかつ
+    await page.locator('.add-btn').tap();
+    await page.locator('.modal input[name=name]').fill('さんぽ');
+    await page.locator('.modal .kind-pick .dur[data-k="life"]').tap();
+    await page.locator('.modal .btn', { hasText: 'つくる' }).tap();
+    const chip = page.locator(`${chipSel('さんぽ')}.life`);
     await chip.waitFor();
-    assert.match(await chip.innerText(), /20ふん/);
-    const s = await state(page);
-    assert.deepEqual([s.days[MON].extras[0].name, s.days[MON].extras[0].duration], ['としょかんの ほん', 20]);
-    await dragChipTo(page, 'としょかんの ほん', 16 * 60 - 20, { dur: 20 }); // 15:40-16:00
-    assert.equal((await tasks(page))[0].duration, 20);
+    assert.equal((await days(page)).extras[0].name, 'さんぽ');
+    assert.equal((await todos(page)).length, 4);
     // 空の名前は エラー
     await page.locator('.add-btn').tap();
     await page.locator('.modal .btn', { hasText: 'つくる' }).tap();
@@ -347,26 +532,44 @@ test('add a new task via ＋ あたらしく つくる', async () => {
   } finally { await context.close(); }
 });
 
-test('portrait iPad: chip drag onto 16:00 works', async () => {
+test('portrait iPad: tray todo drag onto 16:00 works', async () => {
   const { context, page } = await newApp({ device: 'iPad Pro 11' });
   try {
     const vp = page.viewportSize();
     assert.ok(vp.height > vp.width);
-    await dragChipTo(page, '公文', 16 * 60);
+    await dragTodoTo(page, '公文', 16 * 60);
     const t = await tasks(page);
     assert.deepEqual([t[0]?.start, t[0]?.duration], [960, 30]);
   } finally { await context.close(); }
 });
 
-// ---------- streak ----------
-test('(a) complete day: 20:31 -> streak 1, celebration modal, road shows 1', async () => {
+test('trivia card in the chick panel: shown, same all day, different next day', async () => {
   const { context, page } = await newApp();
   try {
-    await placeAndComplete(page);
-    await jumpTo(context.clock ? context : page, jst('2026-12-07T20:31:00'));
+    const card = page.locator('.chick-panel .trivia');
+    await card.waitFor();
+    const a = await card.innerText();
+    assert.ok(a.trim().length > 10);
+    const exp = await page.evaluate(async () => { const T = await import('/js/trivia.js'); return T.triviaFor('2026-12-07'); });
+    assert.match(a, new RegExp(exp.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/<[^>]*>/g, '.*')));
+    await jumpTo(context, jst('2026-12-08T10:00:00'));
+    await page.waitForFunction((t) => document.querySelector('.chick-panel .trivia')?.innerText !== t, a);
+    assert.notEqual(await card.innerText(), a);
+  } finally { await context.close(); }
+});
+
+// ---------- streak ----------
+test('(a) all todos complete: 20:31 -> streak 1, celebration modal, road shows 1', async () => {
+  const { context, page } = await newApp();
+  try {
+    await completeAll(page);
+    assert.equal((await state(page)).chick.food, 3);
+    await jumpTo(context, jst('2026-12-07T20:31:00'));
     await page.locator('.modal-backdrop.celebrate').waitFor();
     assert.match(await page.locator('.modal').innerText(), /ぜんぶ おわったね/);
-    assert.equal((await state(page)).streak.count, 1);
+    const s = await state(page);
+    assert.equal(s.streak.count, 1);
+    assert.equal(s.days[MON].result, 'complete');
     await dismissModals(page);
     await page.locator('.tab[data-route="road"]').tap();
     assert.equal((await page.locator('[data-testid=streak]').innerText()).trim(), '1');
@@ -374,30 +577,65 @@ test('(a) complete day: 20:31 -> streak 1, celebration modal, road shows 1', asy
   } finally { await context.close(); }
 });
 
-test('(b) undone task past 20:30 -> streak resets, chick cries; feeding fixes it', async () => {
+test('(b) one todo left undone at 20:31: streak resets, chick cries, leftover carried to tomorrow with badge', async () => {
   const { context, page } = await newApp();
   try {
     await page.evaluate(() => { window.__piyo.state.streak = { count: 2, best: 2, lastEvaluated: '2026-12-06' }; window.__piyo.save(); window.__piyo.render(); });
-    await page.locator(chipSel('公文')).tap();
-    await page.locator(chipSel('音読')).tap();
-    await page.locator('.task .check').first().tap(); // food 1
+    await quickPlaceTodo(page, '公文');
+    await quickPlaceTodo(page, '音読');
+    await page.locator('.task .check').nth(0).tap();
+    await page.locator('.task:not(.done) .check').first().tap();
+    // ピアノ(20) は ひとつも やらない
     await jumpTo(context, jst('2026-12-07T20:31:00'));
     await page.locator('.modal-backdrop.sad').waitFor();
     let s = await state(page);
     assert.deepEqual([s.streak.count, s.streak.best, s.chick.crying], [0, 2, true]);
+    assert.equal(s.days[MON].result, 'failed');
+    const carried = s.days['2026-12-08'].todos;
+    assert.deepEqual(carried.map((x) => [x.name, x.total, x.carriedFrom]), [['ピアノ', 20, MON]]);
     await dismissModals(page);
     await page.locator('.chick-stage .chick.mood-cry').waitFor();
+    // あした を ひらく: 火曜の プリセット3つ ＋ のこりの ピアノ
+    await page.locator('.seg-btn[data-day="1"]').tap();
+    await page.waitForFunction(() => window.__piyo.ui.dayOffset === 1);
+    assert.equal(await page.locator('.todo').count(), 4);
+    const badged = page.locator('.todo:has(.badge)');
+    assert.equal(await badged.count(), 1);
+    assert.match(await badged.innerText(), /ピアノ/);
+    assert.match(await badged.innerText(), /まえの日の のこり/);
+    assert.match(await badged.innerText(), /のこり 20ふん/);
+    // きょう に もどると 判定ずみの日は かえられない
+    await page.locator('.seg-btn[data-day="0"]').tap();
+    assert.match(await page.locator('.day-status').innerText(), /おしまい/);
+    // ごはんで なきやむ
     await tapAt(page, '.food');
     await page.waitForFunction(() => window.__piyo.state.chick.crying === false);
     await page.locator('.chick-stage .chick.mood-normal').waitFor({ timeout: 6000 });
-    assert.equal(await page.locator('.chick.mood-cry').count(), 0);
   } finally { await context.close(); }
 });
 
-test('(c) day with no tasks: streak unchanged, no modal', async () => {
+test('(c) a day with no todos (never viewed Sunday): streak unchanged, no modal', async () => {
+  const { context, page } = await newApp({ time: jst('2026-12-06T10:00:00') });
+  try {
+    await page.evaluate(() => { window.__piyo.state.streak = { count: 3, best: 3, lastEvaluated: '2026-12-05' }; window.__piyo.save(); });
+    await jumpTo(context, jst('2026-12-06T20:31:00'));
+    await page.waitForFunction(() => window.__piyo.state.streak.lastEvaluated === '2026-12-06');
+    const s = await state(page);
+    assert.deepEqual([s.streak.count, s.chick.crying], [3, false]);
+    assert.equal(await page.locator('.modal-backdrop').count(), 0);
+  } finally { await context.close(); }
+});
+
+test('(c2) all todos removed from a weekday: evaluation does nothing', async () => {
   const { context, page } = await newApp();
   try {
-    await page.evaluate(() => { window.__piyo.state.streak = { count: 3, best: 3, lastEvaluated: '2026-12-06' }; window.__piyo.save(); });
+    await page.evaluate(() => { const S = window.__piyo.state; S.streak = { count: 3, best: 3, lastEvaluated: '2026-12-06' }; window.__piyo.save(); });
+    for (const n of ['公文', '音読', 'ピアノ']) {
+      await tapAt(page, todoSel(n));
+      await page.locator('.modal .btn', { hasText: 'やることから けす' }).tap();
+      await page.waitForFunction(() => !document.querySelector('.modal-backdrop'));
+    }
+    assert.equal((await todos(page)).length, 0);
     await jumpTo(context, jst('2026-12-07T20:31:00'));
     await page.waitForFunction(() => window.__piyo.state.streak.lastEvaluated === '2026-12-07');
     const s = await state(page);
@@ -409,7 +647,7 @@ test('(c) day with no tasks: streak unchanged, no modal', async () => {
 test('not evaluated before the close time', async () => {
   const { context, page } = await newApp();
   try {
-    await placeAndComplete(page);
+    await completeAll(page);
     await jumpTo(context, jst('2026-12-07T20:29:00'));
     const s = await state(page);
     assert.equal(s.streak.count, 0);
@@ -418,18 +656,37 @@ test('not evaluated before the close time', async () => {
   } finally { await context.close(); }
 });
 
-test('(d) app closed for days: reopened on day 4 morning evaluates retroactively', async () => {
+test('(d) app closed for days: reopening on Thursday morning evaluates Mon-Wed, carry-over cascades', async () => {
   const { context, page } = await newApp();
   try {
-    await placeAndComplete(page); // day 1 (12-07) complete, via UI
-    // 2日目: やらなかった / 3日目: 計画してぜんぶ おわった（ふつうに あした で計画した体で保存）
-    await page.locator('.seg-btn[data-day="1"]').tap();
-    await page.locator(chipSel('公文')).tap();
-    await page.evaluate(() => {
-      const S = window.__piyo.state;
-      S.days['2026-12-09'] = { overrides: {}, extras: [], tasks: [{ id: 'd3', name: '音読', color: '#fff', start: 900, duration: 10, done: true, rewarded: true }] };
-      window.__piyo.save();
-    });
+    await page.evaluate(() => { window.__piyo.state.streak = { count: 2, best: 2, lastEvaluated: '2026-12-06' }; window.__piyo.save(); });
+    await quickPlaceTodo(page, '公文');
+    await page.locator('.task .check').first().tap();          // 公文 だけ おわった
+    await page.close();
+    await context.clock.setSystemTime(jst('2026-12-10T08:00:00'));
+    const page2 = await context.newPage();
+    await open(page2);
+    await page2.waitForFunction(() => window.__piyo.state.streak.lastEvaluated === '2026-12-09');
+    const s = await state(page2);
+    assert.equal(s.days[MON].result, 'failed');
+    assert.equal(s.days['2026-12-08'].result, 'failed');
+    assert.equal(s.days['2026-12-09'].result, 'failed');
+    assert.deepEqual([s.streak.count, s.streak.best, s.chick.crying], [0, 2, true]);
+    // 月曜の 音読10＋ピアノ20 が 水曜まで ついてくる
+    const wed = s.days['2026-12-09'].todos;
+    assert.deepEqual(wed.map((x) => [x.name, x.total, x.carriedFrom]).sort(), [['ピアノ', 20, MON], ['音読', 10, MON]].sort());
+    await page2.locator('.modal-backdrop').first().waitFor();
+    await dismissModals(page2);
+    // 木曜(きょう): プリセット3つ ＋ のこり 2つ
+    assert.equal(await page2.locator('.todo').count(), 5);
+    assert.equal(await page2.locator('.todo:has(.badge)').count(), 2);
+  } finally { await context.close(); }
+});
+
+test('(d2) unopened days in between are skipped; streak counts only played days', async () => {
+  const { context, page } = await newApp();
+  try {
+    await completeAll(page);                                    // 月曜 ぜんぶ おわった
     await page.close();
     await context.clock.setSystemTime(jst('2026-12-10T08:00:00'));
     const page2 = await context.newPage();
@@ -437,9 +694,8 @@ test('(d) app closed for days: reopened on day 4 morning evaluates retroactively
     await page2.waitForFunction(() => window.__piyo.state.streak.lastEvaluated === '2026-12-09');
     const s = await state(page2);
     assert.equal(s.days[MON].result, 'complete');
-    assert.equal(s.days['2026-12-08'].result, 'failed');
-    assert.equal(s.days['2026-12-09'].result, 'complete');
-    assert.deepEqual([s.streak.count, s.streak.best, s.chick.crying], [1, 1, true]);
+    assert.equal(s.days['2026-12-08'], undefined);
+    assert.deepEqual([s.streak.count, s.chick.crying], [1, false]);
     await page2.locator('.modal-backdrop').first().waitFor();
     await dismissModals(page2);
   } finally { await context.close(); }
@@ -454,8 +710,7 @@ test('7-day run awards ribbon at the first milestone; collection shows and equip
       await context.clock.fastForward(31000);
       await dismissModals(page);
       await page.locator('.seg-btn[data-day="0"]').tap();
-      await page.locator(chipSel('音読')).tap();
-      await page.locator('.task .check').first().tap();
+      await completeAll(page);
       await context.clock.setSystemTime(jst(`2026-12-${day}T20:31:00`));
       await context.clock.fastForward(31000);
       await page.waitForFunction((n) => window.__piyo.state.streak.count === n, d + 1);
@@ -476,7 +731,7 @@ test('7-day run awards ribbon at the first milestone; collection shows and equip
 });
 
 // ---------- PWA files ----------
-test('manifest link and sw.js are served; sw.js caches every js file', async () => {
+test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js) with VERSION piyo-v2', async () => {
   const html = await (await fetch(BASE_URL)).text();
   const href = /<link rel="manifest" href="([^"]+)"/.exec(html)?.[1];
   assert.ok(href, 'manifest link');
@@ -486,6 +741,8 @@ test('manifest link and sw.js are served; sw.js caches every js file', async () 
   const sw = await fetch(new URL('sw.js', BASE_URL));
   assert.equal(sw.status, 200);
   const swText = await sw.text();
+  assert.match(swText, /VERSION = 'piyo-v2'/);
+  assert.ok(swText.includes('./js/trivia.js'));
   for (const f of readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js'))) {
     assert.ok(swText.includes(`./js/${f}`), `sw.js is missing js/${f}`);
     assert.equal((await fetch(new URL(`js/${f}`, BASE_URL))).status, 200);

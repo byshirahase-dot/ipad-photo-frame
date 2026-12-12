@@ -25,7 +25,7 @@ export async function showEvents(ctx, events) {
       cls: 'sad',
       html: `<div class="big-chick">${chickMarkup(ctx, 'cry')}</div>
         <h3>おわっていない やることが あったよ</h3>
-        <p>ひよこは スタートに もどっちゃった。<br>ごはんを あげると げんきに なるよ。また がんばろう！</p>`,
+        <p>ひよこは スタートに もどっちゃった。<br>おわらなかった ぶんは、つぎの日の「やること」に はいったよ。<br>ごはんを あげると げんきに なるよ。また がんばろう！</p>`,
       buttons: [{ label: 'うん、がんばる' }],
     });
   } else if (last.type === 'advance' || last.type === 'milestone') {
