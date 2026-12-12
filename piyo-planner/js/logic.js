@@ -3,7 +3,7 @@ import { growthStage } from './chick.js';
 
 export const SNAP = 5;
 export const STORAGE_KEY = 'piyo-planner-v1';
-export const VERSION = 4;
+export const VERSION = 5;
 
 // ---------- 日付・時刻 ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -41,19 +41,12 @@ export function uid(prefix = 'x') {
 export const COLORS = ['#FFB3BA', '#FFD9A8', '#FFF1A8', '#C8F0B0', '#A8E6CF', '#A8D8FF', '#C9C2FF', '#F3C4FB', '#FFCFE0', '#D7E3C0', '#BDE0FE', '#E2CFC4', '#FDE2A7'];
 export const LIFE_COLOR = '#FFFFFF';
 const TEMPLATE_NAMES = [
-  ['公文', 30], ['フォトン', 20], ['計算プリント', 15], ['新聞スクラップ', 20], ['音読', 10], ['漢字ノート', 15],
+  ['公文', 30], ['フォトン', 20], ['計算プリント', 5], ['新聞スクラップ', 20], ['音読', 10], ['漢字ノート', 15],
   ['算ド', 15], ['漢ド', 15], ['英検アプリ', 15], ['漢字道場', 15], ['オンライン英会話', 25], ['ソロタッチ', 15], ['ピアノ', 20],
 ];
 // せいかつ（ごはん・おふろ など）：タイムラインに置くだけ。「おわった」や連続記録には数えない
 const LIFE_NAMES = [['lf6', 'あさごはん', 20, '🍳'], ['lf1', 'おひるごはん', 45, '🍙'], ['lf2', 'ばんごはん', 45, '🍚'], ['lf3', 'おふろ', 30, '🛁'], ['lf4', 'いどう', 20, '🚶'], ['lf5', 'おやつ', 15, '🍪']];
 
-// フォトンは「しゅくだい回」と「せつめい回」が こうごに くる／ピアノは わけて やる
-export const PHOTON_CYCLE = [{ label: 'しゅくだい', duration: 45 }, { label: 'せつめい', duration: 60 }];
-function decorateTemplate(t) {
-  if (t.name === 'フォトン' && !t.cycle) { t.cycle = PHOTON_CYCLE.map((c) => ({ ...c })); t.duration = t.cycle[0].duration; }
-  if (t.name === 'ピアノ' && t.split === undefined) t.split = true;
-  return t;
-}
 
 export function defaultState() {
   const weekly = {};
@@ -71,7 +64,7 @@ export function defaultState() {
     },
     weekly,
     templates: [
-      ...TEMPLATE_NAMES.map(([name, duration], i) => decorateTemplate({ id: `tp${i + 1}`, name, duration, color: COLORS[i % COLORS.length], kind: 'todo' })),
+      ...TEMPLATE_NAMES.map(([name, duration], i) => ({ id: `tp${i + 1}`, name, duration, color: COLORS[i % COLORS.length], kind: 'todo' })),
       ...LIFE_NAMES.map(([id, name, duration, icon]) => ({ id, name, duration, color: LIFE_COLOR, icon, kind: 'life' })),
     ],
     days: {},
@@ -101,7 +94,7 @@ export function normalizeState(raw) {
   const ver = raw.version || 1;
   if (ver < 2) migrateV1(s, d);
   if (ver < 3) migrateV2(s, d);
-  if (ver < 4) for (const t of s.templates) if (t.kind !== 'life') decorateTemplate(t);
+  if (ver < 5) migrateV4(s);
   s.version = VERSION;
   return s;
 }
@@ -137,6 +130,14 @@ function migrateV2(s, d) {
   if (s.settings.viewStart === 9 * 60) s.settings.viewStart = 6 * 60;
 }
 
+/** v4 → v5：交互（cycle）・分ける（split）を やめる。計算プリントは 5分 */
+function migrateV4(s) {
+  for (const t of s.templates) { delete t.cycle; delete t.split; }
+  for (const day of Object.values(s.days)) for (const t of day.todos || []) { delete t.variant; delete t.split; }
+  const calc = s.templates.find((t) => String(t.name).replace(/[\s　]/g, '') === '計算プリント');
+  if (calc) calc.duration = 5;
+}
+
 export function validateBackup(obj) {
   return !!(obj && typeof obj === 'object' && obj.version >= 1 && Array.isArray(obj.templates) && obj.settings && obj.weekly);
 }
@@ -166,35 +167,9 @@ export function ensureDay(state, k) {
 export function addTodo(state, k, tpl, extra = {}) {
   const todo = { id: uid('d'), name: tpl.name, color: tpl.color, total: tpl.duration, rewarded: false, kind: 'todo' };
   if (tpl.id && state.templates.some((t) => t.id === tpl.id)) todo.tplId = tpl.id;
-  if (tpl.split) todo.split = true;
-  if (tpl.cycle?.length && extra.variant === undefined) {
-    const v = nextVariant(state, k, tpl);
-    Object.assign(todo, { variant: v, name: variantName(tpl.name, tpl.cycle[v].label), total: tpl.cycle[v].duration });
-  }
   Object.assign(todo, extra);
   getDay(state, k, true).todos.push(todo);
   return todo;
-}
-
-export const variantName = (name, label) => `${name}（${label}）`;
-/** こうごに くる やること：まえに いれた回の つぎ（はじめては 0） */
-export function nextVariant(state, k, tpl) {
-  const n = tpl.cycle.length;
-  const keys = Object.keys(state.days).filter((x) => x <= k).sort();
-  for (let i = keys.length - 1; i >= 0; i--) {
-    const same = (state.days[keys[i]].todos || []).filter((t) => t.tplId === tpl.id && t.variant !== undefined);
-    if (same.length) return (same[same.length - 1].variant + 1) % n;
-  }
-  return 0;
-}
-/** やることの回を かえる（まだ おいていない ときだけ） */
-export function setVariant(state, k, todoId, v) {
-  const day = getDay(state, k);
-  const todo = day.todos.find((t) => t.id === todoId);
-  const tpl = state.templates.find((t) => t.id === todo?.tplId);
-  if (!todo || !tpl?.cycle?.[v] || blocksOf(day, todoId).length) return false;
-  Object.assign(todo, { variant: v, name: variantName(tpl.name, tpl.cycle[v].label), total: tpl.cycle[v].duration });
-  return true;
 }
 
 export function removeTodo(state, k, todoId) {
@@ -475,7 +450,7 @@ export function evaluateDays(state, now, catalog = []) {
       const next = addDays(k, 1);
       for (const t of left) {
         const rest = Math.max(SNAP, snap(t.total - doneMin(day, t)));
-        const keep = Object.fromEntries(['tplId', 'variant', 'split', 'chunk'].filter((f) => t[f] !== undefined).map((f) => [f, t[f]]));
+        const keep = Object.fromEntries(['tplId', 'chunk'].filter((f) => t[f] !== undefined).map((f) => [f, t[f]]));
         addTodo(state, next, { name: t.name, color: t.color, duration: rest }, { ...keep, carriedFrom: t.carriedFrom || k });
       }
       events.push({ type: 'reset', date: k, from, left: left.length });
@@ -495,13 +470,12 @@ export function autoStart(state, k, nowMin = null) {
   if (nowMin != null) t = Math.max(t, Math.ceil(nowMin / SNAP) * SNAP);
   return Math.max(t, s.viewStart);
 }
-/** のこりの時間を いくつに わけるか（chunk が あれば その長さ／わけて やる なら 2〜3こ） */
+const MIN_PIECE = SNAP; // すきまに いれる ときの いちばん みじかい ながさ（5分）
+/** のこりの時間：ふつうは まるごと（すきまに はいらなければ placeNext が きる）。chunk が あれば その長さずつ */
 export function piecesOf(day, todo) {
   const rem = unplacedMin(day, todo);
   if (rem <= 0) return [];
-  let size = rem;
-  if (todo.chunk && todo.chunk < rem) size = todo.chunk;
-  else if (todo.split && rem >= 20) size = Math.max(SNAP, Math.ceil(rem / (rem >= 45 ? 3 : 2) / SNAP) * SNAP);
+  const size = todo.chunk && todo.chunk < rem ? todo.chunk : rem;
   const out = [];
   for (let left = rem; left > 0; left -= size) out.push(Math.min(size, left));
   return out;
@@ -511,34 +485,38 @@ export function findSlot(state, k, duration, from, until) {
   for (let t = Math.ceil(from / SNAP) * SNAP; t + duration <= until; t += SNAP) if (canPlace(state, k, t, duration)) return t;
   return null;
 }
-/** ひとつ おく：cursor 以降の あいている ところへ。おけたら ブロック、だめなら null */
-export function placeNext(state, k, todo, duration, cursor) {
-  const t = findSlot(state, k, duration, cursor, state.settings.closeTime);
+/** ひとつ おく：cursor 以降の あいている ところへ。すきまが みじかければ はいるぶん だけ（5分いじょう）おく（のこりは あとで）。だめなら null */
+export function placeNext(state, k, todo, want, cursor) {
+  const until = state.settings.closeTime;
+  const min = Math.min(want, MIN_PIECE);
+  const t = findSlot(state, k, min, cursor, until);
   if (t == null) return null;
-  return placeBlock(state, k, { todoId: todo.id, name: todo.name, color: todo.color, start: t, duration });
+  let len = Math.min(want, until - t);
+  while (len > min && !canPlace(state, k, t, len)) len -= SNAP;
+  len = Math.max(len, min);
+  return placeBlock(state, k, { todoId: todo.id, name: todo.name, color: todo.color, start: t, duration: len });
 }
 /** つぎに おく 時刻のめやす（さいごに おいた ブロックの おわり＋やすみ） */
 export const nextCursor = (state, block) => block.start + block.duration + (state.settings.autoGap ?? 5);
 
-/** おまかせ：のこっている やることを じゅんばんに あいている時間へ。わけるものは あいだを あける */
+/** おまかせ：のこっている やることを ならび順に あいている時間へ。すきまに はいらない ときだけ きって、のこりは つぎの あき時間へ */
 export function autoSchedule(state, k, nowMin = null) {
   const day = getDay(state, k);
   const queue = day.todos.map((t, i) => ({ t, i, pieces: piecesOf(day, t) })).filter((x) => x.pieces.length);
+  // やることの ならび順に 1こめを ぜんぶ → 2こめを ぜんぶ …（同じものが つづかないように）
   const order = [];
-  let last = null;
   while (queue.some((q) => q.pieces.length)) {
-    const ready = queue.filter((q) => q.pieces.length);
-    const pick = ready.filter((q) => q !== last).sort((a, b) => b.pieces.length - a.pieces.length || a.i - b.i)[0] || ready[0];
-    order.push({ t: pick.t, duration: pick.pieces.shift() });
-    last = pick;
+    for (const q of queue) if (q.pieces.length) order.push({ t: q.t, duration: q.pieces.shift() });
   }
   let cursor = autoStart(state, k, nowMin);
   const placed = [];
-  for (const o of order) {
+  while (order.length) {
+    const o = order.shift();
     const b = placeNext(state, k, o.t, o.duration, cursor);
     if (!b) continue;
     placed.push(b.id);
     cursor = nextCursor(state, b);
+    if (b.duration < o.duration) order.unshift({ t: o.t, duration: o.duration - b.duration }); // すきまに はいらなかった ぶんは つぎへ
   }
   const left = day.todos.filter((t) => unplacedMin(day, t) > 0).map((t) => t.id);
   return { placed, left };
