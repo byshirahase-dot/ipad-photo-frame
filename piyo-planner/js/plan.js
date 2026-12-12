@@ -4,7 +4,7 @@ import {
   getDay, ensureDay, fixedForDay, canPlace, canMoveFixed, findOverlaps, layoutColumns, isLocked, firstFreeSlot, setDone, minutesOfDay,
   addTodo, removeTodo, placeBlock, removeBlock, halveBlock, syncTodo, unplacedMin, doneMin, isTodoComplete, blocksOf,
   resizeBlock, finishNow, addDayEvent, removeDayEvent,
-  autoSchedule, autoStart, piecesOf, placeNext, nextCursor, setVariant, nextVariant, undoneBlocks, clearUndone, restoreUndone,
+  autoSchedule, autoStart, piecesOf, placeNext, nextCursor, swapPair, partnerOf, undoneBlocks, clearUndone, restoreUndone,
 } from './logic.js';
 import { renderPanel, flyFood } from './panel.js';
 
@@ -63,7 +63,7 @@ export function renderPlan(root, ctx) {
   }).join('');
 
   const chip = (t, src) => `<button class="chip ${isLife(t) ? 'life' : ''}" data-src="${src}" style="--c:${t.color}">
-      <span class="chip-name">${t.icon ? `<span class="ico">${t.icon}</span>` : ''}${esc(t.name)}</span><span class="chip-min">${t.cycle ? `${esc(t.cycle[nextVariant(st, key, t)].label)} ` : ''}${tplDur(st, key, t)}ふん</span></button>`;
+      <span class="chip-name">${t.icon ? `<span class="ico">${t.icon}</span>` : ''}${esc(t.name)}</span><span class="chip-min">${t.duration}ふん</span></button>`;
   const studyChips = st.templates.filter((t) => !isLife(t)).map((t) => chip(t, `tp:${t.id}`)).join('');
   const lifeChips = [...st.templates.filter(isLife).map((t) => chip(t, `tp:${t.id}`)), ...day.extras.map((t) => chip(t, `ex:${t.id}`))].join('');
 
@@ -95,8 +95,8 @@ export function renderPlan(root, ctx) {
     const life = isLife(t);
     const parts = life ? [] : blocksOf(day, t.todoId);
     const partLabel = parts.length > 1 ? `<span class="part">${parts.sort((a, b) => a.start - b.start).indexOf(t) + 1}/${parts.length}</span>` : '';
-    return `<div class="block task ${life ? 'life' : ''} ${t.done ? 'done' : ''} ${t.duration <= 10 ? 'short' : ''} ${clashIds.has(t.id) ? 'clash' : ''}" data-id="${t.id}"
-      style="top:${y(t.start)}px;height:${t.duration * PPM}px;--c:${t.color};${colStyle(t.id)}">
+    return `<div class="block task ${life ? 'life' : ''} ${t.done ? 'done' : ''} ${t.duration <= 10 ? 'short' : ''} ${t.duration < 8 ? 'tiny' : ''} ${clashIds.has(t.id) ? 'clash' : ''}" data-id="${t.id}"
+      style="top:${y(t.start)}px;height:${Math.max(t.duration, SNAP) * PPM}px;--c:${t.color};${colStyle(t.id)}">
       <div class="block-main"><span class="time">${range(t.start, t.start + t.duration)}</span><span class="name">${t.icon ? `${t.icon} ` : ''}${esc(t.name)}</span>${partLabel}</div>
       ${canCheck && !life ? `<button class="check" aria-label="おわった">${t.done ? '✓' : ''}</button>` : ''}
       ${locked ? '' : `${t.duration > 10 ? '<div class="grip grip-top" aria-label="はじまりを かえる"><i></i></div>' : ''}<div class="grip grip-bottom" aria-label="おわりを かえる"><i></i></div>`}
@@ -216,7 +216,7 @@ function setupDrag(root, ctx, key, locked) {
     const item = findSource(st, day, chip.dataset.src);
     if (!item) return;
     const onTap = () => (isLife(item) ? quickPlace(ctx, key, { item }) : addToTray(ctx, key, item));
-    const dur = tplDur(st, key, item);
+    const dur = item.duration;
     begin(e, { mode: 'new', from: 'cand', item, duration: dur, el: chip, grabX: 30, grabY: Math.min(22, (dur * PPM) / 2), onTap });
   });
 
@@ -262,7 +262,7 @@ function setupDrag(root, ctx, key, locked) {
     if (!drag.mode.startsWith('resize')) {
       const g = document.createElement('div');
       g.className = `ghost ${isLife(drag.item) ? 'life' : ''}`;
-      g.style.cssText = `--c:${drag.item.color};height:${drag.duration * PPM}px`;
+      g.style.cssText = `--c:${drag.item.color};height:${Math.max(drag.duration, SNAP) * PPM}px`;
       g.innerHTML = `<span class="name">${drag.item.icon || ''}${esc(drag.item.name)}</span><span class="gmin">${drag.duration}ふん</span>`;
       document.body.appendChild(g);
       drag.ghost = g;
@@ -339,7 +339,7 @@ function setupDrag(root, ctx, key, locked) {
   function place(p, start, dur, ok) {
     p.style.display = '';
     p.style.top = `${(start - s.viewStart) * PPM}px`;
-    p.style.height = `${dur * PPM}px`;
+    p.style.height = `${Math.max(dur, SNAP) * PPM}px`;
     p.classList.toggle('warn', !ok);
     p.classList.toggle('ok', ok);
     p.querySelector('.pv-time').textContent = range(start, start + dur);
@@ -480,10 +480,10 @@ function todoDialog(ctx, key, todo) {
       <div class="dur-pick">${[...choices, un].map((m) => `<button type="button" class="dur ${((todo.chunk || un) >= un ? un : todo.chunk) === m ? 'on' : ''}" data-d="${m}">${m === un ? 'ぜんぶ' : `${m}ふん`}</button>`).join('')}</div></div>` : ''}`;
   const buttons = [];
   const tpl = st.templates.find((t) => t.id === todo.tplId);
-  if (!locked && tpl?.cycle && todo.variant !== undefined && !parts.length) {
-    const v = (todo.variant + 1) % tpl.cycle.length;
-    buttons.push({ label: `${tpl.cycle[v].label}回に かえる`, onClick: () => {
-      setVariant(st, key, todo.id, v);
+  const partner = partnerOf(st, tpl);
+  if (!locked && partner && !parts.length) {
+    buttons.push({ label: `「${partner.name}」に かえる`, onClick: () => {
+      swapPair(st, key, todo.id);
       ctx.save(); ctx.render();
     } });
   }
@@ -504,8 +504,6 @@ function todoDialog(ctx, key, todo) {
   }));
 }
 
-/** こうほの 長さ（こうごに くるものは つぎの回の 長さ） */
-const tplDur = (st, key, t) => (t.cycle?.length ? t.cycle[nextVariant(st, key, t)].duration : t.duration);
 const nowFor = (key) => (key === dateKey(new Date()) ? minutesOfDay(new Date()) : null);
 const blockLine = (b) => `<li style="--c:${b.color}"><span class="ol-time">${range(b.start, b.start + b.duration)}</span>${esc(b.name)}</li>`;
 

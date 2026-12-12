@@ -3,7 +3,7 @@ import { growthStage } from './chick.js';
 
 export const SNAP = 5;
 export const STORAGE_KEY = 'piyo-planner-v1';
-export const VERSION = 4;
+export const VERSION = 5;
 
 // ---------- 日付・時刻 ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -41,19 +41,18 @@ export function uid(prefix = 'x') {
 export const COLORS = ['#FFB3BA', '#FFD9A8', '#FFF1A8', '#C8F0B0', '#A8E6CF', '#A8D8FF', '#C9C2FF', '#F3C4FB', '#FFCFE0', '#D7E3C0', '#BDE0FE', '#E2CFC4', '#FDE2A7'];
 export const LIFE_COLOR = '#FFFFFF';
 const TEMPLATE_NAMES = [
-  ['公文', 30], ['フォトン', 20], ['計算プリント', 15], ['新聞スクラップ', 20], ['音読', 10], ['漢字ノート', 15],
+  ['公文', 30], ['フォトン しゅくだい', 45], ['計算プリント', 1], ['新聞スクラップ', 20], ['音読', 10], ['漢字ノート', 15],
   ['算ド', 15], ['漢ド', 15], ['英検アプリ', 15], ['漢字道場', 15], ['オンライン英会話', 25], ['ソロタッチ', 15], ['ピアノ', 20],
 ];
 // せいかつ（ごはん・おふろ など）：タイムラインに置くだけ。「おわった」や連続記録には数えない
 const LIFE_NAMES = [['lf6', 'あさごはん', 20, '🍳'], ['lf1', 'おひるごはん', 45, '🍙'], ['lf2', 'ばんごはん', 45, '🍚'], ['lf3', 'おふろ', 30, '🛁'], ['lf4', 'いどう', 20, '🚶'], ['lf5', 'おやつ', 15, '🍪']];
 
-// フォトンは「しゅくだい回」と「せつめい回」が こうごに くる／ピアノは わけて やる
-export const PHOTON_CYCLE = [{ label: 'しゅくだい', duration: 45 }, { label: 'せつめい', duration: 60 }];
+// ピアノは わけて やる
 function decorateTemplate(t) {
-  if (t.name === 'フォトン' && !t.cycle) { t.cycle = PHOTON_CYCLE.map((c) => ({ ...c })); t.duration = t.cycle[0].duration; }
   if (t.name === 'ピアノ' && t.split === undefined) t.split = true;
   return t;
 }
+const plain = (name) => String(name).replace(/[\s　]/g, '');
 
 export function defaultState() {
   const weekly = {};
@@ -71,7 +70,8 @@ export function defaultState() {
     },
     weekly,
     templates: [
-      ...TEMPLATE_NAMES.map(([name, duration], i) => decorateTemplate({ id: `tp${i + 1}`, name, duration, color: COLORS[i % COLORS.length], kind: 'todo' })),
+      ...TEMPLATE_NAMES.map(([name, duration], i) => decorateTemplate({ id: `tp${i + 1}`, name, duration, color: COLORS[i % COLORS.length], kind: 'todo' }))
+        .flatMap((t) => (t.id === 'tp2' ? [{ ...t, pair: 'tp14' }, { id: 'tp14', name: 'フォトン せつめい', duration: 60, color: t.color, kind: 'todo', pair: 'tp2' }] : [t])),
       ...LIFE_NAMES.map(([id, name, duration, icon]) => ({ id, name, duration, color: LIFE_COLOR, icon, kind: 'life' })),
     ],
     days: {},
@@ -102,6 +102,7 @@ export function normalizeState(raw) {
   if (ver < 2) migrateV1(s, d);
   if (ver < 3) migrateV2(s, d);
   if (ver < 4) for (const t of s.templates) if (t.kind !== 'life') decorateTemplate(t);
+  if (ver < 5) migrateV4(s);
   s.version = VERSION;
   return s;
 }
@@ -137,6 +138,28 @@ function migrateV2(s, d) {
   if (s.settings.viewStart === 9 * 60) s.settings.viewStart = 6 * 60;
 }
 
+/** v4 → v5：フォトンを「フォトン しゅくだい」「フォトン せつめい」の ペア（1日ごとに入れかわる）に。計算プリントは 1分 */
+function migrateV4(s) {
+  const find = (names) => s.templates.find((t) => t.kind !== 'life' && names.includes(plain(t.name)));
+  let sh = find(['フォトンしゅくだい', 'フォトン宿題']);
+  let se = find(['フォトンせつめい', 'フォトン説明']);
+  const base = s.templates.find((t) => t.cycle || (t.kind !== 'life' && plain(t.name) === 'フォトン'));
+  if (base && !sh && !se) {
+    const c = base.cycle || [{ label: 'しゅくだい', duration: 45 }, { label: 'せつめい', duration: 60 }];
+    const root = base.name;
+    se = { id: uid('tp'), name: `${root} ${c[1].label}`, duration: c[1].duration, color: base.color, kind: 'todo' };
+    Object.assign(base, { name: `${root} ${c[0].label}`, duration: c[0].duration });
+    sh = base;
+    s.templates.splice(s.templates.indexOf(base) + 1, 0, se);
+    for (const day of Object.values(s.days)) for (const t of day.todos || []) if (t.tplId === base.id && t.variant === 1) t.tplId = se.id;
+  }
+  for (const t of s.templates) delete t.cycle;
+  for (const day of Object.values(s.days)) for (const t of day.todos || []) delete t.variant;
+  if (sh && se && !sh.pair && !se.pair) setPair(s, sh.id, se.id);
+  const calc = find(['計算プリント']);
+  if (calc) calc.duration = 1;
+}
+
 export function validateBackup(obj) {
   return !!(obj && typeof obj === 'object' && obj.version >= 1 && Array.isArray(obj.templates) && obj.settings && obj.weekly);
 }
@@ -156,9 +179,13 @@ export function ensureDay(state, k) {
   if (day.init) return day;
   day.init = true;
   if (isLocked(state, k)) return day;
+  const added = new Set();
   for (const id of state.weekly[weekday(k)]?.presets || []) {
     const tp = state.templates.find((t) => t.id === id && t.kind !== 'life');
-    if (tp) addTodo(state, k, tp, { preset: true });
+    if (!tp || added.has(tp.id)) continue;
+    const pick = pairNext(state, k, tp); // ペアは まえの回と ちがうほう
+    added.add(tp.id); added.add(pick.id);
+    addTodo(state, k, pick, { preset: true });
   }
   return day;
 }
@@ -167,33 +194,46 @@ export function addTodo(state, k, tpl, extra = {}) {
   const todo = { id: uid('d'), name: tpl.name, color: tpl.color, total: tpl.duration, rewarded: false, kind: 'todo' };
   if (tpl.id && state.templates.some((t) => t.id === tpl.id)) todo.tplId = tpl.id;
   if (tpl.split) todo.split = true;
-  if (tpl.cycle?.length && extra.variant === undefined) {
-    const v = nextVariant(state, k, tpl);
-    Object.assign(todo, { variant: v, name: variantName(tpl.name, tpl.cycle[v].label), total: tpl.cycle[v].duration });
-  }
   Object.assign(todo, extra);
   getDay(state, k, true).todos.push(todo);
   return todo;
 }
 
-export const variantName = (name, label) => `${name}（${label}）`;
-/** こうごに くる やること：まえに いれた回の つぎ（はじめては 0） */
-export function nextVariant(state, k, tpl) {
-  const n = tpl.cycle.length;
+// ---------- 1日ごとに 入れかわる ペア（フォトン しゅくだい ⇄ フォトン せつめい） ----------
+export const partnerOf = (state, tpl) => (tpl?.pair ? state.templates.find((t) => t.id === tpl.pair && t.kind !== 'life') || null : null);
+/** ペアを つくる（まえの あいては はずす） */
+export function setPair(state, aId, bId) {
+  if (aId === bId) return false;
+  const a = state.templates.find((t) => t.id === aId), b = state.templates.find((t) => t.id === bId);
+  if (!a || !b) return false;
+  unpair(state, aId); unpair(state, bId);
+  a.pair = b.id; b.pair = a.id;
+  return true;
+}
+export function unpair(state, id) {
+  const a = state.templates.find((t) => t.id === id);
+  const b = partnerOf(state, a);
+  if (a) delete a.pair;
+  if (b) delete b.pair;
+}
+/** ペアの どちらを いれるか：その日までに いちばん さいごに いれたほうの はんたい（はじめては tpl） */
+export function pairNext(state, k, tpl) {
+  const p = partnerOf(state, tpl);
+  if (!p) return tpl;
   const keys = Object.keys(state.days).filter((x) => x <= k).sort();
   for (let i = keys.length - 1; i >= 0; i--) {
-    const same = (state.days[keys[i]].todos || []).filter((t) => t.tplId === tpl.id && t.variant !== undefined);
-    if (same.length) return (same[same.length - 1].variant + 1) % n;
+    const same = (state.days[keys[i]].todos || []).filter((t) => t.tplId === tpl.id || t.tplId === p.id);
+    if (same.length) return same[same.length - 1].tplId === tpl.id ? p : tpl;
   }
-  return 0;
+  return tpl;
 }
-/** やることの回を かえる（まだ おいていない ときだけ） */
-export function setVariant(state, k, todoId, v) {
+/** やることを ペアの あいてに かえる（まだ おいていない ときだけ） */
+export function swapPair(state, k, todoId) {
   const day = getDay(state, k);
   const todo = day.todos.find((t) => t.id === todoId);
-  const tpl = state.templates.find((t) => t.id === todo?.tplId);
-  if (!todo || !tpl?.cycle?.[v] || blocksOf(day, todoId).length) return false;
-  Object.assign(todo, { variant: v, name: variantName(tpl.name, tpl.cycle[v].label), total: tpl.cycle[v].duration });
+  const p = partnerOf(state, state.templates.find((t) => t.id === todo?.tplId));
+  if (!todo || !p || blocksOf(day, todoId).length) return false;
+  Object.assign(todo, { tplId: p.id, name: p.name, total: p.duration, color: p.color });
   return true;
 }
 
@@ -318,7 +358,7 @@ const overlaps = (a0, a1, b0, b1) => a0 < b1 && b0 < a1;
 /** その時間に置けるか（ほかのブロック・決まった予定と重ならないか） */
 export function canPlace(state, k, start, duration, ignoreTaskId = null) {
   const end = start + duration;
-  if (duration < SNAP || start < 0 || end > 1440) return false;
+  if (duration < 1 || start < 0 || end > 1440) return false;
   for (const f of fixedForDay(state, k)) if (overlaps(start, end, f.start, f.end)) return false;
   for (const t of getDay(state, k).tasks) {
     if (t.id === ignoreTaskId) continue;
@@ -329,7 +369,7 @@ export function canPlace(state, k, start, duration, ignoreTaskId = null) {
 
 /** 置ける範囲の中か（重なっていても よい） */
 export function inBounds(state, start, duration) {
-  return duration >= SNAP && start >= 0 && start + duration <= 1440;
+  return duration >= 1 && start >= 0 && start + duration <= 1440;
 }
 
 /** その日に 重なっている ところの一覧 [{start, end, names:[a,b], ids:[a,b]}]（はやい順） */
@@ -475,7 +515,7 @@ export function evaluateDays(state, now, catalog = []) {
       const next = addDays(k, 1);
       for (const t of left) {
         const rest = Math.max(SNAP, snap(t.total - doneMin(day, t)));
-        const keep = Object.fromEntries(['tplId', 'variant', 'split', 'chunk'].filter((f) => t[f] !== undefined).map((f) => [f, t[f]]));
+        const keep = Object.fromEntries(['tplId', 'split', 'chunk'].filter((f) => t[f] !== undefined).map((f) => [f, t[f]]));
         addTodo(state, next, { name: t.name, color: t.color, duration: rest }, { ...keep, carriedFrom: t.carriedFrom || k });
       }
       events.push({ type: 'reset', date: k, from, left: left.length });
