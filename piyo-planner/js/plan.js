@@ -86,7 +86,7 @@ export function renderPlan(root, ctx) {
   const fixedHtml = fixed.map((f) => {
     const a = Math.max(f.start, s.viewStart), b = Math.min(f.end, s.viewEnd);
     if (b <= a) return '';
-    return `<div class="block fixed kind-${f.kind} ${f.overridden ? 'overridden' : ''} ${clashIds.has(`f:${f.id}`) ? 'clash' : ''}" data-fixed="${f.id}" style="top:${y(a)}px;height:${(b - a) * PPM}px;${colStyle(`f:${f.id}`)}">
+    return `<div class="block fixed kind-${f.kind} ${f.overridden ? 'overridden' : ''} ${f.dayOnly ? 'dayonly' : ''} ${clashIds.has(`f:${f.id}`) ? 'clash' : ''}" data-fixed="${f.id}" style="top:${y(a)}px;height:${(b - a) * PPM}px;${colStyle(`f:${f.id}`)}">
       <span class="time">${f.kind === 'school' ? `${fmtTime(f.end)} げこう` : range(f.start, f.end)}</span><span class="name">${esc(f.name)}</span>${f.overridden || f.dayOnly ? '<span class="tag">この日だけ</span>' : ''}</div>`;
   }).join('');
 
@@ -118,7 +118,7 @@ export function renderPlan(root, ctx) {
         <button class="seg-btn ${ctx.ui.dayOffset ? 'on' : ''}" data-day="1">あした <small>${label(addDays(today, 1))}</small></button>
       </div>
       ${status}
-      ${locked ? '' : '<button class="btn mini add-event-btn">＋ この日の よてい</button>'}
+      ${locked ? '' : '<button class="btn add-event-btn">📅 よていを いれる <small>（おでかけ など）</small></button>'}
       ${removed.length && !locked ? `<div class="removed">けした よてい：${removed.map((f) => `<button class="mini" data-restore="${f.id}">${esc(f.name)} ↩︎</button>`).join('')}</div>` : ''}
     </div>
     <div class="plan-grid">
@@ -535,8 +535,8 @@ function taskDialog(ctx, key, task) {
 function dayEventDialog(ctx, key) {
   const st = ctx.state;
   const html = `<h3 class="dlg-title">この日だけの よてい</h3>
-    <label class="field">なまえ <input type="text" name="name" maxlength="16" placeholder="れい：はいしゃ" autocomplete="off"></label>
-    <div class="form-row"><label>はじまり <input type="time" name="start" value="16:00"></label><label>おわり <input type="time" name="end" value="17:00"></label></div>
+    <label class="field">なまえ <input type="text" name="name" maxlength="16" placeholder="れい：みんなで おでかけ" autocomplete="off"></label>
+    <div class="form-row"><label>はじまり <input type="time" name="start" value="13:00"></label><label>おわり <input type="time" name="end" value="17:00"></label></div>
     <p class="dlg-error" hidden></p>`;
   ctx.modal({
     html,
@@ -617,10 +617,11 @@ function addNewDialog(ctx, key) {
   const durs = [5, 10, 15, 20, 30, 45, 60];
   const html = `<h3 class="dlg-title">あたらしく つくる</h3>
     <div class="field">しゅるい <div class="dur-pick kind-pick">
-      <button type="button" class="dur on" data-k="todo">やること</button><button type="button" class="dur" data-k="life">せいかつ（ごはん・いどう など）</button></div></div>
+      <button type="button" class="dur on" data-k="todo">やること</button><button type="button" class="dur" data-k="life">せいかつ（ごはん・いどう など）</button><button type="button" class="dur" data-k="event">よてい（おでかけ など）</button></div></div>
     <label class="field">なまえ <input type="text" name="name" maxlength="16" placeholder="れい：としょかんの ほん" autocomplete="off"></label>
-    <div class="field">じかん <div class="dur-pick time-pick">${durs.map((d) => `<button type="button" class="dur ${d === 15 ? 'on' : ''}" data-d="${d}">${d}ふん</button>`).join('')}</div></div>
-    <label class="check-field"><input type="checkbox" name="keep"> いつもの こうほにも いれる</label>
+    <div class="form-row ev-only" hidden><label>はじまり <input type="time" name="start" value="13:00"></label><label>おわり <input type="time" name="end" value="17:00"></label></div>
+    <div class="field not-ev">じかん <div class="dur-pick time-pick">${durs.map((d) => `<button type="button" class="dur ${d === 15 ? 'on' : ''}" data-d="${d}">${d}ふん</button>`).join('')}</div></div>
+    <label class="check-field not-ev"><input type="checkbox" name="keep"> いつもの こうほにも いれる</label>
     <p class="dlg-error" hidden></p>`;
   const p = ctx.modal({
     html,
@@ -628,6 +629,15 @@ function addNewDialog(ctx, key) {
       const name = w.querySelector('[name=name]').value.trim();
       if (!name) return showErr(w, 'なまえを いれてね');
       const kind = w.querySelector('.kind-pick .on').dataset.k;
+      if (kind === 'event') {
+        const start = parseTime(w.querySelector('[name=start]').value);
+        const end = parseTime(w.querySelector('[name=end]').value);
+        if (start == null || end == null || end <= start) return showErr(w, 'じかんを たしかめてね');
+        addDayEvent(st, key, { name, start, end });
+        ctx.save(); ctx.render();
+        ctx.toast(`「${name}」を よていに いれたよ`);
+        return;
+      }
       const duration = Number(w.querySelector('.time-pick .on').dataset.d);
       const used = new Set(st.templates.map((t) => t.color));
       const color = kind === 'life' ? LIFE_COLOR : COLORS.find((c) => !used.has(c)) || COLORS[Math.floor(Math.random() * COLORS.length)];
@@ -643,6 +653,12 @@ function addNewDialog(ctx, key) {
   for (const grp of w.querySelectorAll('.dur-pick')) {
     grp.querySelectorAll('.dur').forEach((b) => b.addEventListener('click', () => {
       grp.querySelectorAll('.dur').forEach((x) => x.classList.toggle('on', x === b));
+      if (grp.classList.contains('kind-pick')) {
+        const ev = b.dataset.k === 'event';
+        w.querySelectorAll('.ev-only').forEach((x) => { x.hidden = !ev; });
+        w.querySelectorAll('.not-ev').forEach((x) => { x.hidden = ev; });
+        w.querySelector('[name=name]').placeholder = ev ? 'れい：みんなで おでかけ' : 'れい：としょかんの ほん';
+      }
     }));
   }
   return p;

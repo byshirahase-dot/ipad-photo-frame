@@ -747,7 +747,7 @@ test('7-day run awards ribbon at the first milestone; collection shows and equip
 });
 
 // ---------- PWA files ----------
-test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v5', async () => {
+test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v6', async () => {
   const html = await (await fetch(BASE_URL)).text();
   const href = /<link rel="manifest" href="([^"]+)"/.exec(html)?.[1];
   assert.ok(href, 'manifest link');
@@ -757,7 +757,7 @@ test('manifest link and sw.js are served; sw.js caches every js file (incl. triv
   const sw = await fetch(new URL('sw.js', BASE_URL));
   assert.equal(sw.status, 200);
   const swText = await sw.text();
-  assert.match(swText, /VERSION = 'piyo-v5'/);
+  assert.match(swText, /VERSION = 'piyo-v6'/);
   assert.ok(swText.includes('./js/trivia.js'));
   for (const f of readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js'))) {
     assert.ok(swText.includes(`./js/${f}`), `sw.js is missing js/${f}`);
@@ -875,5 +875,27 @@ test('v5: daily English card (英検3級) shows word, meaning, example and trans
     await page.reload();
     await page.waitForFunction(() => window.__piyo && document.querySelector('.eigo-word'));
     assert.notEqual(await page.locator('.eigo-word').innerText(), word);
+  } finally { await context.close(); }
+});
+
+test('v6: ＋ あたらしく つくる → よてい puts a day-only plan on the timeline, not in やること', async () => {
+  const { context, page } = await newApp();
+  try {
+    const before = (await todos(page)).length;
+    await page.locator('.add-btn').scrollIntoViewIfNeeded();
+    await page.locator('.add-btn').tap();
+    await page.locator('.modal .kind-pick .dur[data-k="event"]').tap();
+    assert.equal(await page.locator('.modal .time-pick').isVisible(), false, 'no duration choices for a plan');
+    await page.fill('.modal [name=name]', 'みんなで おでかけ');
+    await page.fill('.modal [name=start]', '13:00');
+    await page.fill('.modal [name=end]', '18:00');
+    await page.locator('.modal .btn', { hasText: 'つくる' }).tap();
+    await page.waitForSelector('.fixed.dayonly:has-text("みんなで おでかけ")');
+    const d = await days(page);
+    assert.deepEqual(d.events.map((e) => [e.name, e.start, e.end]), [['みんなで おでかけ', 780, 1080]]);
+    assert.equal((await todos(page)).length, before, 'やること is unchanged');
+    assert.equal(JSON.stringify((await state(page)).templates).includes('おでかけ'), false);
+    // 目立つ ボタンも ある
+    assert.match(await page.locator('.add-event-btn').innerText(), /よていを いれる/);
   } finally { await context.close(); }
 });
