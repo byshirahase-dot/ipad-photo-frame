@@ -2,6 +2,7 @@
 import { chickSVG, growthStage, STAGE_NAMES } from './chick.js';
 import { getDay, feed, dateKey, isTodoComplete, findOverlaps, fmtTime } from './logic.js';
 import { triviaFor } from './trivia.js';
+import { wordFor } from './eiken.js';
 
 const SEED = `<svg viewBox="0 0 40 40" class="seed-svg"><ellipse cx="20" cy="22" rx="11" ry="14" fill="#F6C66B" stroke="#C98A2E" stroke-width="2.5"/><path d="M15 16 Q20 12 25 16" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/></svg>`;
 
@@ -46,6 +47,7 @@ export function renderPanel(el, ctx, key) {
     <div class="chick-stage" aria-label="ひよこ">${chickMarkup(ctx)}<div class="fx"></div></div>
     <div class="stage-name">${STAGE_NAMES[stage]}</div>
     ${triviaCard(key)}
+    ${wordCard()}
     <div class="food-tray ${food ? '' : 'empty'}">
       <div class="food-label">ごはん <b>${food}</b>こ</div>
       <div class="foods">${Array.from({ length: shown }, (_, i) => `<button class="food" data-i="${i}" aria-label="ごはん">${SEED}</button>`).join('')}</div>
@@ -53,6 +55,36 @@ export function renderPanel(el, ctx, key) {
     </div>`;
 
   el.querySelectorAll('.food').forEach((f) => f.addEventListener('pointerdown', (e) => startFoodDrag(e, f, el, ctx, key)));
+  el.querySelector('.eigo .say')?.addEventListener('click', () => {
+    const w = wordFor(dateKey(new Date()));
+    speak(`${w.word}. ${w.example}`);
+  });
+  el.querySelector('.eigo-ex')?.addEventListener('click', (e) => speak(e.currentTarget.textContent));
+  el.querySelector('.eigo-word')?.addEventListener('click', (e) => speak(e.currentTarget.textContent));
+}
+
+const POS = { 'めいし': 'めいし（もの・ことの なまえ）', 'どうし': 'どうし（うごき）', 'けいようし': 'けいようし（ようす）', 'ふくし': 'ふくし' };
+function wordCard() {
+  const w = wordFor(dateKey(new Date()));
+  if (!w) return '';
+  const say = 'speechSynthesis' in window ? '<button class="say" aria-label="よみあげる">🔊</button>' : '';
+  return `<div class="eigo"><div class="eigo-kind">ぴよちゃんの えいご（英けん3きゅう）${say}</div>
+    <div class="eigo-word" lang="en">${w.word}</div>
+    <div class="eigo-mean">${w.meaning}<small>${POS[w.pos] || w.pos}</small></div>
+    <div class="eigo-ex" lang="en">${w.example}</div>
+    <div class="eigo-tr">${w.translation}</div></div>`;
+}
+
+function speak(text) {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.rate = 0.8;
+    const v = speechSynthesis.getVoices().find((x) => x.lang?.startsWith('en-US')) || speechSynthesis.getVoices().find((x) => x.lang?.startsWith('en'));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch { /* よみあげが つかえない とき */ }
 }
 
 function triviaCard(key) {
