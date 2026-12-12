@@ -56,7 +56,7 @@ describe('presets / ensureDay', () => {
   test('life templates in presets are ignored', () => {
     const st = defaultState();
     st.weekly[2].presets = ['lf1', 'tp2'];
-    assert.deepEqual(ensureDay(st, TUE).todos.map((t) => t.name), ['フォトン']);
+    assert.deepEqual(ensureDay(st, TUE).todos.map((t) => t.name), ['フォトン（しゅくだい）']);
   });
   test('a day never viewed stays empty and evaluation does nothing', () => {
     const st = defaultState();
@@ -420,7 +420,7 @@ describe('evaluateDays', () => {
 describe('normalizeState / migration', () => {
   test('null/garbage -> default state', () => {
     assert.equal(normalizeState(null).version, VERSION);
-    assert.equal(VERSION, 3);
+    assert.equal(VERSION, 4);
     assert.equal(normalizeState('x').weekly[1].presets.length, 3);
   });
   test('v1 tasks become todos; version becomes 2', () => {

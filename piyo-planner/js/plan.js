@@ -4,6 +4,7 @@ import {
   getDay, ensureDay, fixedForDay, canPlace, canMoveFixed, findOverlaps, layoutColumns, isLocked, firstFreeSlot, setDone, minutesOfDay,
   addTodo, removeTodo, placeBlock, removeBlock, halveBlock, syncTodo, unplacedMin, doneMin, isTodoComplete, blocksOf,
   resizeBlock, finishNow, addDayEvent, removeDayEvent,
+  autoSchedule, autoStart, piecesOf, placeNext, nextCursor, setVariant, nextVariant,
 } from './logic.js';
 import { renderPanel, flyFood } from './panel.js';
 
@@ -62,7 +63,7 @@ export function renderPlan(root, ctx) {
   }).join('');
 
   const chip = (t, src) => `<button class="chip ${isLife(t) ? 'life' : ''}" data-src="${src}" style="--c:${t.color}">
-      <span class="chip-name">${t.icon ? `<span class="ico">${t.icon}</span>` : ''}${esc(t.name)}</span><span class="chip-min">${t.duration}ふん</span></button>`;
+      <span class="chip-name">${t.icon ? `<span class="ico">${t.icon}</span>` : ''}${esc(t.name)}</span><span class="chip-min">${t.cycle ? `${esc(t.cycle[nextVariant(st, key, t)].label)} ` : ''}${tplDur(st, key, t)}ふん</span></button>`;
   const studyChips = st.templates.filter((t) => !isLife(t)).map((t) => chip(t, `tp:${t.id}`)).join('');
   const lifeChips = [...st.templates.filter(isLife).map((t) => chip(t, `tp:${t.id}`)), ...day.extras.map((t) => chip(t, `ex:${t.id}`))].join('');
 
@@ -86,7 +87,7 @@ export function renderPlan(root, ctx) {
   const fixedHtml = fixed.map((f) => {
     const a = Math.max(f.start, s.viewStart), b = Math.min(f.end, s.viewEnd);
     if (b <= a) return '';
-    return `<div class="block fixed kind-${f.kind} ${f.overridden ? 'overridden' : ''} ${clashIds.has(`f:${f.id}`) ? 'clash' : ''}" data-fixed="${f.id}" style="top:${y(a)}px;height:${(b - a) * PPM}px;${colStyle(`f:${f.id}`)}">
+    return `<div class="block fixed kind-${f.kind} ${f.overridden ? 'overridden' : ''} ${f.dayOnly ? 'dayonly' : ''} ${clashIds.has(`f:${f.id}`) ? 'clash' : ''}" data-fixed="${f.id}" style="top:${y(a)}px;height:${(b - a) * PPM}px;${colStyle(`f:${f.id}`)}">
       <span class="time">${f.kind === 'school' ? `${fmtTime(f.end)} げこう` : range(f.start, f.end)}</span><span class="name">${esc(f.name)}</span>${f.overridden || f.dayOnly ? '<span class="tag">この日だけ</span>' : ''}</div>`;
   }).join('');
 
@@ -118,13 +119,16 @@ export function renderPlan(root, ctx) {
         <button class="seg-btn ${ctx.ui.dayOffset ? 'on' : ''}" data-day="1">あした <small>${label(addDays(today, 1))}</small></button>
       </div>
       ${status}
-      ${locked ? '' : '<button class="btn mini add-event-btn">＋ この日の よてい</button>'}
+      ${locked ? '' : '<button class="btn add-event-btn">📅 よていを いれる <small>（おでかけ など）</small></button>'}
       ${removed.length && !locked ? `<div class="removed">けした よてい：${removed.map((f) => `<button class="mini" data-restore="${f.id}">${esc(f.name)} ↩︎</button>`).join('')}</div>` : ''}
     </div>
     <div class="plan-grid">
       <div class="left">
         <section class="today-panel">
           <h2>${key === today ? 'きょう' : 'あした'} やること</h2>
+          ${!locked && day.todos.some((t) => unplacedMin(day, t) > 0) ? `<div class="auto-btns">
+            <button class="btn auto-btn">✨おまかせで<br>ならべる</button>
+            <button class="btn order-btn">👆じゅんばん<br>を きめる</button></div>` : ''}
           <div class="tray">${trayHtml || `<p class="tray-empty">${locked ? 'なにも なかったよ' : 'したの こうほを タップするか、ここに ひっぱってね'}</p>`}</div>
           <div class="drop-hint">ここに おくと やることに なるよ</div>
           ${locked ? '' : '<p class="tray-help">こうほを タップで いれる・✕で はずす</p>'}
@@ -170,6 +174,8 @@ export function renderPlan(root, ctx) {
   }));
   root.querySelector('.add-btn')?.addEventListener('click', () => addNewDialog(ctx, key));
   root.querySelector('.add-event-btn')?.addEventListener('click', () => dayEventDialog(ctx, key));
+  root.querySelector('.auto-btn')?.addEventListener('click', () => autoDialog(ctx, key));
+  root.querySelector('.order-btn')?.addEventListener('click', () => orderDialog(ctx, key));
   root.querySelectorAll('.todo-x').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
     const todo = day.todos.find((t) => t.id === b.closest('.todo').dataset.todo);
@@ -208,7 +214,8 @@ function setupDrag(root, ctx, key, locked) {
     const item = findSource(st, day, chip.dataset.src);
     if (!item) return;
     const onTap = () => (isLife(item) ? quickPlace(ctx, key, { item }) : addToTray(ctx, key, item));
-    begin(e, { mode: 'new', from: 'cand', item, duration: item.duration, el: chip, grabX: 30, grabY: Math.min(22, (item.duration * PPM) / 2), onTap });
+    const dur = tplDur(st, key, item);
+    begin(e, { mode: 'new', from: 'cand', item, duration: dur, el: chip, grabX: 30, grabY: Math.min(22, (dur * PPM) / 2), onTap });
   });
 
   // きょうやること
@@ -470,6 +477,14 @@ function todoDialog(ctx, key, todo) {
     ${!locked && un > 0 ? `<div class="field">いっかいに おく じかん（わけて おけるよ）
       <div class="dur-pick">${[...choices, un].map((m) => `<button type="button" class="dur ${((todo.chunk || un) >= un ? un : todo.chunk) === m ? 'on' : ''}" data-d="${m}">${m === un ? 'ぜんぶ' : `${m}ふん`}</button>`).join('')}</div></div>` : ''}`;
   const buttons = [];
+  const tpl = st.templates.find((t) => t.id === todo.tplId);
+  if (!locked && tpl?.cycle && todo.variant !== undefined && !parts.length) {
+    const v = (todo.variant + 1) % tpl.cycle.length;
+    buttons.push({ label: `${tpl.cycle[v].label}回に かえる`, onClick: () => {
+      setVariant(st, key, todo.id, v);
+      ctx.save(); ctx.render();
+    } });
+  }
   if (!locked) buttons.push({ label: 'やることから けす', cls: 'btn-danger', onClick: () => {
     removeTodo(st, key, todo.id);
     ctx.save(); ctx.render();
@@ -485,6 +500,74 @@ function todoDialog(ctx, key, todo) {
     w.querySelectorAll('.dur').forEach((x) => x.classList.toggle('on', x === b));
     ctx.render();
   }));
+}
+
+/** こうほの 長さ（こうごに くるものは つぎの回の 長さ） */
+const tplDur = (st, key, t) => (t.cycle?.length ? t.cycle[nextVariant(st, key, t)].duration : t.duration);
+const nowFor = (key) => (key === dateKey(new Date()) ? minutesOfDay(new Date()) : null);
+const blockLine = (b) => `<li style="--c:${b.color}"><span class="ol-time">${range(b.start, b.start + b.duration)}</span>${esc(b.name)}</li>`;
+
+/** おまかせ：のこりを ぜんぶ ならべて、けっかを みせる（もとに もどせる） */
+function autoDialog(ctx, key) {
+  const st = ctx.state;
+  const { placed, left } = autoSchedule(st, key, nowFor(key));
+  const day = getDay(st, key);
+  if (!placed.length) { ctx.toast('あいている じかんが ないよ'); return; }
+  ctx.save(); ctx.render();
+  const blocks = placed.map((id) => day.tasks.find((t) => t.id === id)).sort((a, b) => a.start - b.start);
+  const leftNames = left.map((id) => day.todos.find((t) => t.id === id)?.name).filter(Boolean);
+  ctx.modal({
+    html: `<h3 class="dlg-title">こんなふうに ならべたよ！</h3>
+      <ol class="order-list">${blocks.map(blockLine).join('')}</ol>
+      ${leftNames.length ? `<p class="dlg-error">じかんが たりなくて はいらなかった：${leftNames.map(esc).join('、')}</p>` : ''}
+      <p class="dlg-hint">あとから ひっぱって うごかせるよ</p>`,
+    buttons: [
+      { label: 'もとに もどす', onClick: () => { placed.forEach((id) => removeBlock(st, key, id)); ctx.save(); ctx.render(); } },
+      { label: 'これで いいよ', cls: 'btn-primary' },
+    ],
+  });
+}
+
+/** じゅんばんを きめる：「つぎは なにを やる？」→ えらんだ じゅんに あいている時間へ */
+function orderDialog(ctx, key) {
+  const st = ctx.state;
+  let cursor = autoStart(st, key, nowFor(key));
+  const placed = [];
+  ctx.modal({
+    cls: 'order-modal',
+    html: `<h3 class="dlg-title">つぎは なにを やる？</h3>
+      <ol class="order-list"></ol><div class="order-pick"></div><p class="dlg-error" hidden></p>`,
+    buttons: [
+      { label: 'ひとつ もどす', cls: 'undo-btn', onClick: () => {
+        const p = placed.pop();
+        if (p) { removeBlock(st, key, p.id); cursor = p.cursor; ctx.save(); ctx.render(); draw(); }
+        return false;
+      } },
+      { label: 'おしまい', cls: 'btn-primary' },
+    ],
+  });
+  const w = document.querySelector('.modal-backdrop:last-child');
+  const draw = () => {
+    const day = getDay(st, key);
+    const left = day.todos.filter((t) => unplacedMin(day, t) > 0);
+    const blocks = placed.map((p) => day.tasks.find((t) => t.id === p.id)).filter(Boolean);
+    w.querySelector('.order-list').innerHTML = blocks.map(blockLine).join('');
+    w.querySelector('.dlg-title').textContent = left.length ? (blocks.length ? 'つぎは なにを やる？' : 'さいしょは なにを やる？') : 'ぜんぶ ならべたよ！';
+    w.querySelector('.order-pick').innerHTML = left.map((t) => `<button type="button" class="pick" data-pick="${t.id}" style="--c:${t.color}">
+      <span class="pick-name">${esc(t.name)}</span><small>${piecesOf(day, t).length > 1 ? `${piecesOf(day, t)[0]}ふん（のこり ${unplacedMin(day, t)}ふん）` : `${unplacedMin(day, t)}ふん`}</small></button>`).join('');
+    w.querySelector('.undo-btn').disabled = !placed.length;
+    w.querySelector('.dlg-error').hidden = true;
+    w.querySelectorAll('.pick').forEach((b) => b.addEventListener('click', () => {
+      const d = getDay(st, key);
+      const todo = d.todos.find((t) => t.id === b.dataset.pick);
+      const blk = placeNext(st, key, todo, piecesOf(d, todo)[0], cursor);
+      if (!blk) return showErr(w, 'もう あいている じかんが ないよ');
+      placed.push({ id: blk.id, cursor });
+      cursor = nextCursor(st, blk);
+      ctx.save(); ctx.render(); draw();
+    }));
+  };
+  draw();
 }
 
 function taskDialog(ctx, key, task) {
@@ -535,8 +618,8 @@ function taskDialog(ctx, key, task) {
 function dayEventDialog(ctx, key) {
   const st = ctx.state;
   const html = `<h3 class="dlg-title">この日だけの よてい</h3>
-    <label class="field">なまえ <input type="text" name="name" maxlength="16" placeholder="れい：はいしゃ" autocomplete="off"></label>
-    <div class="form-row"><label>はじまり <input type="time" name="start" value="16:00"></label><label>おわり <input type="time" name="end" value="17:00"></label></div>
+    <label class="field">なまえ <input type="text" name="name" maxlength="16" placeholder="れい：みんなで おでかけ" autocomplete="off"></label>
+    <div class="form-row"><label>はじまり <input type="time" name="start" value="13:00"></label><label>おわり <input type="time" name="end" value="17:00"></label></div>
     <p class="dlg-error" hidden></p>`;
   ctx.modal({
     html,
@@ -617,10 +700,11 @@ function addNewDialog(ctx, key) {
   const durs = [5, 10, 15, 20, 30, 45, 60];
   const html = `<h3 class="dlg-title">あたらしく つくる</h3>
     <div class="field">しゅるい <div class="dur-pick kind-pick">
-      <button type="button" class="dur on" data-k="todo">やること</button><button type="button" class="dur" data-k="life">せいかつ（ごはん・いどう など）</button></div></div>
+      <button type="button" class="dur on" data-k="todo">やること</button><button type="button" class="dur" data-k="life">せいかつ（ごはん・いどう など）</button><button type="button" class="dur" data-k="event">よてい（おでかけ など）</button></div></div>
     <label class="field">なまえ <input type="text" name="name" maxlength="16" placeholder="れい：としょかんの ほん" autocomplete="off"></label>
-    <div class="field">じかん <div class="dur-pick time-pick">${durs.map((d) => `<button type="button" class="dur ${d === 15 ? 'on' : ''}" data-d="${d}">${d}ふん</button>`).join('')}</div></div>
-    <label class="check-field"><input type="checkbox" name="keep"> いつもの こうほにも いれる</label>
+    <div class="form-row ev-only" hidden><label>はじまり <input type="time" name="start" value="13:00"></label><label>おわり <input type="time" name="end" value="17:00"></label></div>
+    <div class="field not-ev">じかん <div class="dur-pick time-pick">${durs.map((d) => `<button type="button" class="dur ${d === 15 ? 'on' : ''}" data-d="${d}">${d}ふん</button>`).join('')}</div></div>
+    <label class="check-field not-ev"><input type="checkbox" name="keep"> いつもの こうほにも いれる</label>
     <p class="dlg-error" hidden></p>`;
   const p = ctx.modal({
     html,
@@ -628,6 +712,15 @@ function addNewDialog(ctx, key) {
       const name = w.querySelector('[name=name]').value.trim();
       if (!name) return showErr(w, 'なまえを いれてね');
       const kind = w.querySelector('.kind-pick .on').dataset.k;
+      if (kind === 'event') {
+        const start = parseTime(w.querySelector('[name=start]').value);
+        const end = parseTime(w.querySelector('[name=end]').value);
+        if (start == null || end == null || end <= start) return showErr(w, 'じかんを たしかめてね');
+        addDayEvent(st, key, { name, start, end });
+        ctx.save(); ctx.render();
+        ctx.toast(`「${name}」を よていに いれたよ`);
+        return;
+      }
       const duration = Number(w.querySelector('.time-pick .on').dataset.d);
       const used = new Set(st.templates.map((t) => t.color));
       const color = kind === 'life' ? LIFE_COLOR : COLORS.find((c) => !used.has(c)) || COLORS[Math.floor(Math.random() * COLORS.length)];
@@ -643,6 +736,12 @@ function addNewDialog(ctx, key) {
   for (const grp of w.querySelectorAll('.dur-pick')) {
     grp.querySelectorAll('.dur').forEach((b) => b.addEventListener('click', () => {
       grp.querySelectorAll('.dur').forEach((x) => x.classList.toggle('on', x === b));
+      if (grp.classList.contains('kind-pick')) {
+        const ev = b.dataset.k === 'event';
+        w.querySelectorAll('.ev-only').forEach((x) => { x.hidden = !ev; });
+        w.querySelectorAll('.not-ev').forEach((x) => { x.hidden = ev; });
+        w.querySelector('[name=name]').placeholder = ev ? 'れい：みんなで おでかけ' : 'れい：としょかんの ほん';
+      }
     }));
   }
   return p;

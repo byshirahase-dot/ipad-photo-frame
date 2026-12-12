@@ -450,13 +450,13 @@ test('drag a candidate chip (計算プリント) into the tray adds a todo, no b
 test('drag a candidate chip straight onto the timeline adds todo + block', async () => {
   const { context, page } = await newApp();
   try {
-    await dragChipTo(page, 'フォトン', 16 * 60, { dur: 20 });
+    await dragChipTo(page, '計算プリント', 16 * 60, { dur: 15 });
     const d = await days(page);
     assert.equal(d.todos.length, 4);
-    const td = d.todos.find((x) => x.name === 'フォトン');
-    assert.equal(td.total, 20);
-    assert.deepEqual(d.tasks.map((x) => [x.name, x.start, x.duration, x.todoId === td.id]), [['フォトン', 960, 20, true]]);
-    assert.match(await page.locator(todoSel('フォトン')).innerText(), /ぜんぶ おいたよ/);
+    const td = d.todos.find((x) => x.name === '計算プリント');
+    assert.equal(td.total, 15);
+    assert.deepEqual(d.tasks.map((x) => [x.name, x.start, x.duration, x.todoId === td.id]), [['計算プリント', 960, 15, true]]);
+    assert.match(await page.locator(todoSel('計算プリント')).innerText(), /ぜんぶ おいたよ/);
     assert.equal(await page.locator('.task .check').count(), 1);
   } finally { await context.close(); }
 });
@@ -747,7 +747,7 @@ test('7-day run awards ribbon at the first milestone; collection shows and equip
 });
 
 // ---------- PWA files ----------
-test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v5', async () => {
+test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v7', async () => {
   const html = await (await fetch(BASE_URL)).text();
   const href = /<link rel="manifest" href="([^"]+)"/.exec(html)?.[1];
   assert.ok(href, 'manifest link');
@@ -757,7 +757,7 @@ test('manifest link and sw.js are served; sw.js caches every js file (incl. triv
   const sw = await fetch(new URL('sw.js', BASE_URL));
   assert.equal(sw.status, 200);
   const swText = await sw.text();
-  assert.match(swText, /VERSION = 'piyo-v5'/);
+  assert.match(swText, /VERSION = 'piyo-v7'/);
   assert.ok(swText.includes('./js/trivia.js'));
   for (const f of readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js'))) {
     assert.ok(swText.includes(`./js/${f}`), `sw.js is missing js/${f}`);
@@ -875,5 +875,104 @@ test('v5: daily English card (英検3級) shows word, meaning, example and trans
     await page.reload();
     await page.waitForFunction(() => window.__piyo && document.querySelector('.eigo-word'));
     assert.notEqual(await page.locator('.eigo-word').innerText(), word);
+  } finally { await context.close(); }
+});
+
+test('v6: ＋ あたらしく つくる → よてい puts a day-only plan on the timeline, not in やること', async () => {
+  const { context, page } = await newApp();
+  try {
+    const before = (await todos(page)).length;
+    await page.locator('.add-btn').scrollIntoViewIfNeeded();
+    await page.locator('.add-btn').tap();
+    await page.locator('.modal .kind-pick .dur[data-k="event"]').tap();
+    assert.equal(await page.locator('.modal .time-pick').isVisible(), false, 'no duration choices for a plan');
+    await page.fill('.modal [name=name]', 'みんなで おでかけ');
+    await page.fill('.modal [name=start]', '13:00');
+    await page.fill('.modal [name=end]', '18:00');
+    await page.locator('.modal .btn', { hasText: 'つくる' }).tap();
+    await page.waitForSelector('.fixed.dayonly:has-text("みんなで おでかけ")');
+    const d = await days(page);
+    assert.deepEqual(d.events.map((e) => [e.name, e.start, e.end]), [['みんなで おでかけ', 780, 1080]]);
+    assert.equal((await todos(page)).length, before, 'やること is unchanged');
+    assert.equal(JSON.stringify((await state(page)).templates).includes('おでかけ'), false);
+    // 目立つ ボタンも ある
+    assert.match(await page.locator('.add-event-btn').innerText(), /よていを いれる/);
+  } finally { await context.close(); }
+});
+
+test('v7: ✨ おまかせで ならべる fills the afternoon (ピアノ split), shows the list, もとに もどす undoes', async () => {
+  const { context, page } = await newApp();
+  try {
+    await page.locator('.auto-btn').tap();
+    await page.locator('.modal .order-list li').first().waitFor();
+    assert.equal(await page.locator('.modal .order-list li').count(), 4, '公文・音読・ピアノ×2');
+    let d = await days(page);
+    assert.equal(d.tasks.length, 4);
+    assert.equal(d.tasks.filter((t) => t.name === 'ピアノ').length, 2);
+    assert.ok(d.tasks.every((t) => t.start >= 15 * 60 && t.start + t.duration <= 20 * 60 + 30));
+    await page.locator('.modal .btn', { hasText: 'もとに もどす' }).tap();
+    d = await days(page);
+    assert.equal(d.tasks.length, 0);
+    await page.locator('.auto-btn').tap();
+    await page.locator('.modal .btn', { hasText: 'これで いいよ' }).tap();
+    assert.equal(await page.locator('.task').count(), 4);
+    assert.equal(await page.locator('.auto-btn').count(), 0, 'button hides when everything is placed');
+  } finally { await context.close(); }
+});
+
+test('v7: 👆 じゅんばんを きめる: tap in order, they line up; ひとつ もどす; おしまい', async () => {
+  const { context, page } = await newApp();
+  try {
+    await page.locator('.order-btn').tap();
+    await page.locator('.modal .pick').first().waitFor();
+    assert.match(await page.locator('.modal .dlg-title').innerText(), /さいしょは なにを やる/);
+    await page.locator('.modal .pick', { hasText: '音読' }).tap();
+    await page.locator('.modal .pick', { hasText: '公文' }).tap();
+    await page.locator('.modal .pick', { hasText: 'ピアノ' }).tap(); // 10ふん（わける）
+    let d = await days(page);
+    const lines = d.tasks.sort((a, b) => a.start - b.start).map((t) => [t.name, t.start, t.duration]);
+    assert.deepEqual(lines, [['音読', 900, 10], ['公文', 915, 30], ['ピアノ', 950, 10]]);
+    assert.match(await page.locator('.modal .pick', { hasText: 'ピアノ' }).innerText(), /^ピアノ\s+10ふん$/);
+    await page.locator('.modal .btn', { hasText: 'ひとつ もどす' }).tap();
+    d = await days(page);
+    assert.equal(d.tasks.length, 2);
+    await page.locator('.modal .pick', { hasText: 'ピアノ' }).tap();
+    await page.locator('.modal .pick', { hasText: 'ピアノ' }).tap();
+    assert.match(await page.locator('.modal .dlg-title').innerText(), /ぜんぶ ならべたよ/);
+    await page.locator('.modal .btn', { hasText: 'おしまい' }).tap();
+    assert.equal(await page.locator('.task').count(), 4);
+  } finally { await context.close(); }
+});
+
+test('v7: フォトン goes in as しゅくだい回, can be switched to せつめい回 in the tray dialog', async () => {
+  const { context, page } = await newApp();
+  try {
+    assert.match(await page.locator(chipSel('フォトン')).innerText(), /しゅくだい 45ふん/);
+    await tapAt(page, chipSel('フォトン'));
+    await page.locator(todoSel('フォトン（しゅくだい）')).waitFor();
+    await tapAt(page, todoSel('フォトン（しゅくだい）'));
+    await page.locator('.modal .btn', { hasText: 'せつめい回に かえる' }).tap();
+    await page.locator(todoSel('フォトン（せつめい）')).waitFor();
+    const t = (await todos(page)).find((x) => x.name === 'フォトン（せつめい）');
+    assert.equal(t.total, 60);
+  } finally { await context.close(); }
+});
+
+test('v7: settings can toggle わける and edit the 交互 pair', async () => {
+  const { context, page } = await newApp();
+  try {
+    await page.locator('.tab-parent').tap();
+    await page.waitForSelector('.tp-table');
+    const row = page.locator('.tp-table tr', { has: page.locator('input[value="公文"]') });
+    await row.locator('.split-btn').tap();
+    assert.equal((await state(page)).templates.find((t) => t.name === '公文').split, true);
+    await page.locator('.tp-table tr', { has: page.locator('input[value="公文"]') }).locator('.cycle-btn').tap();
+    await page.fill('.modal [name=l1]', 'A');
+    await page.fill('.modal [name=d1]', '20');
+    await page.fill('.modal [name=l2]', 'B');
+    await page.fill('.modal [name=d2]', '40');
+    await page.locator('.modal .btn', { hasText: 'これにする' }).tap();
+    const kumon = (await state(page)).templates.find((t) => t.name === '公文');
+    assert.deepEqual(kumon.cycle, [{ label: 'A', duration: 20 }, { label: 'B', duration: 40 }]);
   } finally { await context.close(); }
 });
