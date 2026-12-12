@@ -4,6 +4,7 @@ import {
   defaultState, normalizeState, evaluateDays, isMilestone, nextMilestone, canPlace, fixedForDay,
   setDone, feed, getDay, addDays, ensureDay, addTodo, removeTodo, placeBlock, removeBlock, halveBlock,
   unplacedMin, placedMin, doneMin, isTodoComplete, blocksOf, VERSION,
+  resizeBlock, finishNow, addDayEvent, removeDayEvent,
 } from '../../js/logic.js';
 import { triviaFor } from '../../js/trivia.js';
 
@@ -162,7 +163,7 @@ describe('life blocks', () => {
   test('life templates exist (kind life) and todo templates are kind todo', () => {
     const st = defaultState();
     const life = st.templates.filter((t) => t.kind === 'life').map((t) => t.name);
-    assert.deepEqual(life, ['おひるごはん', 'ばんごはん', 'おふろ', 'いどう', 'おやつ']);
+    assert.deepEqual(life, ['あさごはん', 'おひるごはん', 'ばんごはん', 'おふろ', 'いどう', 'おやつ']);
     assert.ok(st.templates.filter((t) => t.kind === 'todo').length >= 13);
   });
   test('a day with only life blocks has no todos -> evaluation does nothing', () => {
@@ -417,9 +418,9 @@ describe('evaluateDays', () => {
 });
 
 describe('normalizeState / migration', () => {
-  test('null/garbage -> default v2 state', () => {
+  test('null/garbage -> default state', () => {
     assert.equal(normalizeState(null).version, VERSION);
-    assert.equal(VERSION, 2);
+    assert.equal(VERSION, 3);
     assert.equal(normalizeState('x').weekly[1].presets.length, 3);
   });
   test('v1 tasks become todos; version becomes 2', () => {
@@ -437,7 +438,7 @@ describe('normalizeState / migration', () => {
       streak: { count: 2, best: 5, lastEvaluated: SUN },
     };
     const s = normalizeState(JSON.parse(JSON.stringify(v1)));
-    assert.equal(s.version, 2);
+    assert.equal(s.version, VERSION);
     const day = s.days[MON];
     assert.equal(day.todos.length, 2);
     assert.equal(day.init, true);
@@ -547,5 +548,66 @@ describe('canPlace', () => {
     assert.equal(canPlace(st, MON, 18 * 60 + 10, 30), false);
     assert.equal(JSON.stringify(st.weekly), snapshot);
     assert.equal(canPlace(st, '2026-12-14', 17 * 60, 30), false);
+  });
+});
+
+describe('v3: resize, finish early, day events, breakfast', () => {
+  const setup = () => {
+    const st = defaultState();
+    const todo = addTodo(st, MON, { name: 'ピアノ', color: '#fff', duration: 20 });
+    const b = placeBlock(st, MON, { todoId: todo.id, name: 'ピアノ', color: '#fff', start: 18 * 60, duration: 20 });
+    return { st, todo, b, day: getDay(st, MON) };
+  };
+  test('shrinking a not-done block returns the rest to the tray', () => {
+    const { st, todo, b, day } = setup();
+    resizeBlock(st, MON, b.id, b.start, 10);
+    assert.equal(todo.total, 20);
+    assert.equal(unplacedMin(day, todo), 10);
+  });
+  test('stretching a block raises the total (it took longer)', () => {
+    const { st, todo, b } = setup();
+    resizeBlock(st, MON, b.id, b.start - 10, 35);
+    assert.equal(todo.total, 35);
+    assert.equal(b.start, 17 * 60 + 50);
+  });
+  test('shrinking a done block = finished early: total shrinks, todo stays complete, food kept', () => {
+    const { st, todo, b, day } = setup();
+    setDone(st, MON, b.id, true);
+    assert.equal(st.chick.food, 1);
+    resizeBlock(st, MON, b.id, b.start, 15);
+    assert.equal(todo.total, 15);
+    assert.equal(isTodoComplete(day, todo), true);
+    assert.equal(st.chick.food, 1);
+  });
+  test('finishNow ends the block at the current time and marks it done', () => {
+    const { st, todo, b, day } = setup();
+    const r = finishNow(st, MON, b.id, 18 * 60 + 12);
+    assert.equal(b.done, true);
+    assert.equal(b.duration, 10);
+    assert.equal(todo.total, 10);
+    assert.equal(isTodoComplete(day, todo), true);
+    assert.equal(r.food, 1);
+  });
+  test('day-only events show as fixed for that day only and block placement', () => {
+    const st = defaultState();
+    const ev = addDayEvent(st, MON, { name: 'はいしゃ', start: 18 * 60, end: 18 * 60 + 45 });
+    assert.ok(fixedForDay(st, MON).some((f) => f.id === ev.id && f.dayOnly));
+    assert.equal(fixedForDay(st, '2026-12-14').some((f) => f.name === 'はいしゃ'), false);
+    assert.equal(canPlace(st, MON, 18 * 60 + 30, 30), false);
+    removeDayEvent(st, MON, ev.id);
+    assert.equal(canPlace(st, MON, 18 * 60 + 30, 30), true);
+  });
+  test('v2 data migrates to v3: breakfast added before other life items, old 9:00 view start moves to 6:00', () => {
+    const v2 = defaultState();
+    v2.version = 2;
+    v2.templates = v2.templates.filter((t) => t.id !== 'lf6');
+    v2.settings.viewStart = 9 * 60;
+    const s = normalizeState(JSON.parse(JSON.stringify(v2)));
+    assert.equal(s.version, VERSION);
+    assert.deepEqual(s.templates.filter((t) => t.kind === 'life').map((t) => t.name)[0], 'あさごはん');
+    assert.equal(s.templates.filter((t) => t.id === 'lf6').length, 1);
+    assert.equal(s.settings.viewStart, 6 * 60);
+    const custom = defaultState(); custom.version = 2; custom.settings.viewStart = 7 * 60;
+    assert.equal(normalizeState(JSON.parse(JSON.stringify(custom))).settings.viewStart, 7 * 60);
   });
 });

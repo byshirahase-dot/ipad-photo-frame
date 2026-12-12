@@ -3,6 +3,7 @@ import {
   dateKey, addDays, parseKey, fmtTime, parseTime, snap, WEEK_NAMES, uid, COLORS, LIFE_COLOR, SNAP,
   getDay, ensureDay, fixedForDay, canPlace, canMoveFixed, isLocked, firstFreeSlot, setDone, minutesOfDay,
   addTodo, removeTodo, placeBlock, removeBlock, halveBlock, syncTodo, unplacedMin, doneMin, isTodoComplete, blocksOf,
+  resizeBlock, finishNow, addDayEvent, removeDayEvent,
 } from './logic.js';
 import { renderPanel, flyFood } from './panel.js';
 
@@ -50,7 +51,7 @@ export function renderPlan(root, ctx) {
       ? `のこり ${un}ふん${t.chunk && t.chunk < un ? `（${t.chunk}ふんずつ）` : ''}`
       : 'ぜんぶ おいたよ';
     return `<div class="todo ${done ? 'complete' : ''} ${un > 0 ? 'has-rest' : 'all-placed'} ${can ? 'draggable' : ''}" data-todo="${t.id}" style="--c:${t.color}">
-      <div class="todo-top"><span class="todo-name">${esc(t.name)}</span>${done ? '<span class="todo-ok">✓</span>' : ''}</div>
+      <div class="todo-top"><span class="todo-name">${esc(t.name)}</span>${done ? '<span class="todo-ok">✓</span>' : ''}${locked ? '' : '<button class="todo-x" aria-label="はずす">✕</button>'}</div>
       ${t.carriedFrom ? '<span class="badge">まえの日の のこり</span>' : ''}
       <div class="todo-meta">${meta}</div>
       <div class="bar"><i style="width:${pct}%"></i></div>
@@ -72,7 +73,7 @@ export function renderPlan(root, ctx) {
     const a = Math.max(f.start, s.viewStart), b = Math.min(f.end, s.viewEnd);
     if (b <= a) return '';
     return `<div class="block fixed kind-${f.kind} ${f.overridden ? 'overridden' : ''}" data-fixed="${f.id}" style="top:${y(a)}px;height:${(b - a) * PPM}px">
-      <span class="time">${f.kind === 'school' ? `${fmtTime(f.end)} げこう` : range(f.start, f.end)}</span><span class="name">${esc(f.name)}</span>${f.overridden ? '<span class="tag">この日だけ</span>' : ''}</div>`;
+      <span class="time">${f.kind === 'school' ? `${fmtTime(f.end)} げこう` : range(f.start, f.end)}</span><span class="name">${esc(f.name)}</span>${f.overridden || f.dayOnly ? '<span class="tag">この日だけ</span>' : ''}</div>`;
   }).join('');
 
   const taskHtml = day.tasks.map((t) => {
@@ -83,7 +84,7 @@ export function renderPlan(root, ctx) {
       style="top:${y(t.start)}px;height:${t.duration * PPM}px;--c:${t.color}">
       <div class="block-main"><span class="time">${range(t.start, t.start + t.duration)}</span><span class="name">${t.icon ? `${t.icon} ` : ''}${esc(t.name)}</span>${partLabel}</div>
       ${canCheck && !life ? `<button class="check" aria-label="おわった">${t.done ? '✓' : ''}</button>` : ''}
-      ${locked ? '' : '<div class="grip" aria-label="ながさを かえる"><i></i></div>'}
+      ${locked ? '' : `${t.duration > 10 ? '<div class="grip grip-top" aria-label="はじまりを かえる"><i></i></div>' : ''}<div class="grip grip-bottom" aria-label="おわりを かえる"><i></i></div>`}
     </div>`;
   }).join('');
 
@@ -103,16 +104,19 @@ export function renderPlan(root, ctx) {
         <button class="seg-btn ${ctx.ui.dayOffset ? 'on' : ''}" data-day="1">あした <small>${label(addDays(today, 1))}</small></button>
       </div>
       ${status}
+      ${locked ? '' : '<button class="btn mini add-event-btn">＋ この日の よてい</button>'}
       ${removed.length && !locked ? `<div class="removed">けした よてい：${removed.map((f) => `<button class="mini" data-restore="${f.id}">${esc(f.name)} ↩︎</button>`).join('')}</div>` : ''}
     </div>
     <div class="plan-grid">
       <div class="left">
         <section class="today-panel">
           <h2>${key === today ? 'きょう' : 'あした'} やること</h2>
-          <div class="tray">${trayHtml || `<p class="tray-empty">${locked ? 'なにも なかったよ' : 'したの こうほから ここに ひっぱってね'}</p>`}</div>
+          <div class="tray">${trayHtml || `<p class="tray-empty">${locked ? 'なにも なかったよ' : 'したの こうほを タップするか、ここに ひっぱってね'}</p>`}</div>
           <div class="drop-hint">ここに おくと やることに なるよ</div>
+          ${locked ? '' : '<p class="tray-help">こうほを タップで いれる・✕で はずす</p>'}
         </section>
         <aside class="palette">
+          <div class="tray-trash">ここに もどすと やることから はずせるよ</div>
           ${locked ? '<p class="hint">この日は もう かえられないよ</p>' : '<p class="hint">ひっぱって うえの「やること」か じかんに おいてね</p>'}
           <h3>せいかつ</h3>
           <div class="chips">${lifeChips}</div>
@@ -157,6 +161,14 @@ export function renderPlan(root, ctx) {
     ctx.save(); ctx.render();
   }));
   root.querySelector('.add-btn')?.addEventListener('click', () => addNewDialog(ctx, key));
+  root.querySelector('.add-event-btn')?.addEventListener('click', () => dayEventDialog(ctx, key));
+  root.querySelectorAll('.todo-x').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const todo = day.todos.find((t) => t.id === b.closest('.todo').dataset.todo);
+    removeTodo(st, key, todo.id);
+    ctx.save(); ctx.render();
+    ctx.toast(`「${todo.name}」を やることから はずしたよ`);
+  }));
   root.querySelectorAll('.check').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
     const id = b.closest('.task').dataset.id;
@@ -194,7 +206,7 @@ function setupDrag(root, ctx, key, locked) {
   // きょうやること
   todayPanel.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('.todo');
-    if (!el || drag) return;
+    if (!el || drag || e.target.closest('.todo-x')) return;
     const todo = day.todos.find((t) => t.id === el.dataset.todo);
     const onTap = () => todoDialog(ctx, key, todo);
     if (locked || unplacedMin(day, todo) <= 0) { begin(e, { mode: 'tap', el, onTap }, true); return; }
@@ -215,7 +227,8 @@ function setupDrag(root, ctx, key, locked) {
     const onTap = () => taskDialog(ctx, key, task);
     if (locked) { begin(e, { mode: 'tap', el: blk, onTap }, true); return; }
     const r = blk.getBoundingClientRect();
-    if (e.target.closest('.grip')) begin(e, { mode: 'resize', task, el: blk, duration: task.duration, onTap });
+    if (e.target.closest('.grip-top')) begin(e, { mode: 'resize-top', task, el: blk, duration: task.duration, onTap });
+    else if (e.target.closest('.grip')) begin(e, { mode: 'resize', task, el: blk, duration: task.duration, onTap });
     else begin(e, { mode: 'move', task, item: task, el: blk, duration: task.duration, grabX: e.clientX - r.left, grabY: e.clientY - r.top, onTap });
   });
 
@@ -229,7 +242,7 @@ function setupDrag(root, ctx, key, locked) {
   function activate() {
     drag.active = true;
     document.body.classList.add('dragging-active');
-    if (drag.mode !== 'resize') {
+    if (!drag.mode.startsWith('resize')) {
       const g = document.createElement('div');
       g.className = `ghost ${isLife(drag.item) ? 'life' : ''}`;
       g.style.cssText = `--c:${drag.item.color};height:${drag.duration * PPM}px`;
@@ -239,6 +252,7 @@ function setupDrag(root, ctx, key, locked) {
     }
     if (drag.mode !== 'new') drag.el.classList.add('lifting');
     if (drag.mode === 'move') left.classList.add('show-trash');
+    if (drag.from === 'tray') root.querySelector('.palette').classList.add('show-tray-trash');
     if (drag.from === 'cand' && !isLife(drag.item)) todayPanel.classList.add('can-drop');
     const p = document.createElement('div');
     p.className = 'preview';
@@ -274,10 +288,22 @@ function setupDrag(root, ctx, key, locked) {
       place(p, t.start, dur, drag.valid);
       return;
     }
+    if (drag.mode === 'resize-top') {
+      const t = drag.task;
+      const end = t.start + t.duration;
+      const st0 = Math.max(s.viewStart, Math.min(snap(s.viewStart + (drag.cy - tr.top) / PPM), end - SNAP));
+      drag.newStart = st0;
+      drag.newDuration = end - st0;
+      drag.valid = canPlace(st, key, st0, end - st0, t.id);
+      place(p, st0, end - st0, drag.valid);
+      return;
+    }
     drag.ghost.style.transform = `translate(${drag.cx - drag.grabX}px, ${drag.cy - drag.grabY}px)`;
     const under = document.elementFromPoint(drag.cx, drag.cy);
     const overLeft = !!under && left.contains(under);
     drag.overTray = overLeft && todayPanel.contains(under);
+    drag.overPalette = overLeft && root.querySelector('.palette').contains(under);
+    root.querySelector('.palette').classList.toggle('tray-trash-hot', drag.from === 'tray' && drag.overPalette);
     drag.overLeft = overLeft;
     left.classList.toggle('trash-hot', drag.mode === 'move' && overLeft);
     todayPanel.classList.toggle('drop-hot', drag.from === 'cand' && !isLife(drag.item) && drag.overTray);
@@ -323,11 +349,13 @@ function setupDrag(root, ctx, key, locked) {
     cleanup();
     if (!d.active) { d.onTap?.(); return; }
     const clash = () => ctx.toast('そこは ほかの よていと かさなるよ');
-    if (d.mode === 'resize') {
-      if (d.valid && d.newDuration !== d.task.duration) {
-        d.task.duration = d.newDuration;
-        if (d.task.todoId) syncTodo(st, key, d.task.todoId);
+    if (d.mode === 'resize' || d.mode === 'resize-top') {
+      const ns = d.mode === 'resize-top' ? d.newStart : d.task.start;
+      if (d.valid && (d.newDuration !== d.task.duration || ns !== d.task.start)) {
+        const longer = d.newDuration > d.task.duration;
+        resizeBlock(st, key, d.task.id, ns, d.newDuration);
         ctx.save();
+        if (d.task.todoId) ctx.toast(longer ? `${d.newDuration}ふんに のばしたよ` : d.task.done ? `はやく おわったね！ ${d.newDuration}ふんに したよ` : `${d.newDuration}ふんに したよ。のこりは「やること」に もどったよ`);
       } else if (!d.valid) ctx.toast('ほかの よていと かさなるよ');
     } else if (d.mode === 'new') {
       if (d.over && d.valid) {
@@ -343,6 +371,11 @@ function setupDrag(root, ctx, key, locked) {
         ctx.toast(`${fmtTime(d.start)}に「${d.item.name}」を おいたよ`);
       } else if (d.over) clash();
       else if (d.from === 'cand' && !isLife(d.item) && d.overTray) addToTray(ctx, key, d.item, false);
+      else if (d.from === 'tray' && d.overPalette) {
+        removeTodo(st, key, d.todo.id);
+        ctx.save();
+        ctx.toast(`「${d.todo.name}」を やることから はずしたよ`);
+      }
     } else if (d.mode === 'move') {
       if (d.over && d.valid) { d.task.start = d.start; ctx.save(); }
       else if (d.over) clash();
@@ -373,6 +406,7 @@ function setupDrag(root, ctx, key, locked) {
       drag.el?.classList.remove('lifting');
       left.classList.remove('show-trash', 'trash-hot');
       todayPanel.classList.remove('can-drop', 'drop-hot');
+      root.querySelector('.palette').classList.remove('show-tray-trash', 'tray-trash-hot');
     }
     drag = null;
   }
@@ -453,6 +487,14 @@ function taskDialog(ctx, key, task) {
     ctx.save(); ctx.render();
     ctx.toast('のこりは「やること」に もどったよ。すきな じかんに おいてね');
   } });
+  const nowMin = minutesOfDay(new Date());
+  if (canCheck && !task.done && key === dateKey(new Date()) && nowMin > task.start + SNAP / 2 && nowMin < task.start + task.duration - 2) {
+    buttons.push({ label: `いま おわった！（${fmtTime(snap(nowMin))}）`, cls: 'btn-good', onClick: () => {
+      const r = finishNow(st, key, task.id, nowMin);
+      ctx.save(); ctx.render();
+      ctx.toast(r?.food > 0 ? 'はやく おわったね！ ごはんを 1こ もらったよ' : 'はやく おわったね！');
+    } });
+  }
   if (canCheck) buttons.push({ label: task.done ? 'まだ おわってない' : 'おわった！', cls: task.done ? '' : 'btn-good', onClick: () => {
     const r = setDone(st, key, task.id, !task.done);
     ctx.save(); ctx.render();
@@ -462,8 +504,40 @@ function taskDialog(ctx, key, task) {
   ctx.modal({
     html: `<h3 class="dlg-title" style="--c:${task.color}">${task.icon || ''}${esc(task.name)}</h3>
       <p class="dlg-time">${range(task.start, task.start + task.duration)}（${task.duration}ふん）</p>
-      ${locked ? '' : '<p class="dlg-hint">うごかすときは ひっぱってね。したの ぼうを ひっぱると ながさが かわるよ。みじかく すると のこりは「やること」に もどるよ。</p>'}`,
+      ${locked ? '' : `<div class="adjust"><button type="button" class="btn adj" data-adj="-5">－5ふん</button><span>おわりの じかん</span><button type="button" class="btn adj" data-adj="5">＋5ふん</button></div>`}
+      ${locked ? '' : '<p class="dlg-hint">うごかすときは ひっぱってね。うえ・したの ぼうを ひっぱると じかんが かわるよ。</p>'}`,
     buttons,
+  });
+  const w = document.querySelector('.modal-backdrop:last-child');
+  w.querySelectorAll('[data-adj]').forEach((b) => b.addEventListener('click', () => {
+    const nd = task.duration + Number(b.dataset.adj);
+    if (nd < SNAP || task.start + nd > st.settings.viewEnd) return;
+    if (!canPlace(st, key, task.start, nd, task.id)) { ctx.toast('ほかの よていと かさなるよ'); return; }
+    resizeBlock(st, key, task.id, task.start, nd);
+    ctx.save(); ctx.render();
+    w.querySelector('.dlg-time').textContent = `${range(task.start, task.start + task.duration)}（${task.duration}ふん）`;
+  }));
+}
+
+function dayEventDialog(ctx, key) {
+  const st = ctx.state;
+  const html = `<h3 class="dlg-title">この日だけの よてい</h3>
+    <label class="field">なまえ <input type="text" name="name" maxlength="16" placeholder="れい：はいしゃ" autocomplete="off"></label>
+    <div class="form-row"><label>はじまり <input type="time" name="start" value="16:00"></label><label>おわり <input type="time" name="end" value="17:00"></label></div>
+    <p class="dlg-error" hidden></p>`;
+  ctx.modal({
+    html,
+    buttons: [{ label: 'やめる' }, { label: 'いれる', cls: 'btn-primary', onClick: (w) => {
+      const name = w.querySelector('[name=name]').value.trim();
+      const start = parseTime(w.querySelector('[name=start]').value);
+      const end = parseTime(w.querySelector('[name=end]').value);
+      if (!name) return showErr(w, 'なまえを いれてね');
+      if (start == null || end == null || end <= start) return showErr(w, 'じかんを たしかめてね');
+      if (!canPlace(st, key, start, end - start)) return showErr(w, 'ほかの よていと かさなるよ');
+      addDayEvent(st, key, { name, start, end });
+      ctx.save(); ctx.render();
+      ctx.toast(`「${name}」を いれたよ`);
+    } }],
   });
 }
 
@@ -474,6 +548,25 @@ function fixedDialog(ctx, key, fixedId) {
   if (isLocked(st, key)) { ctx.modal({ html: `<h3 class="dlg-title">${esc(f.name)}</h3><p class="dlg-time">${range(f.start, f.end)}</p>` }); return; }
   const isSchool = f.kind === 'school';
   const t5 = (m) => fmtTime(m).padStart(5, '0');
+  if (f.dayOnly) {
+    ctx.modal({
+      html: `<h3 class="dlg-title">${esc(f.name)}</h3><p class="dlg-hint">この日だけの よてい</p>
+        <div class="form-row"><label>はじまり <input type="time" name="start" value="${t5(f.start)}"></label><label>おわり <input type="time" name="end" value="${t5(f.end)}"></label></div>
+        <p class="dlg-error" hidden></p>`,
+      buttons: [
+        { label: 'けす', cls: 'btn-danger', onClick: () => { removeDayEvent(st, key, f.id); ctx.save(); ctx.render(); } },
+        { label: 'じかんを かえる', cls: 'btn-primary', onClick: (w) => {
+          const start = parseTime(w.querySelector('[name=start]').value);
+          const end = parseTime(w.querySelector('[name=end]').value);
+          if (start == null || end == null || end <= start) return showErr(w, 'じかんを たしかめてね');
+          if (!canMoveFixed(st, key, f.id, start, end)) return showErr(w, 'ほかの よていと かさなるよ');
+          Object.assign(getDay(st, key, true).events.find((e) => e.id === f.id), { start, end });
+          ctx.save(); ctx.render();
+        } },
+      ],
+    });
+    return;
+  }
   const html = `<h3 class="dlg-title">${esc(f.name)}</h3>
     <p class="dlg-hint">この日だけ かえられるよ（いつもの よていは そのまま）</p>
     <div class="form-row">${isSchool ? `<input type="hidden" name="start" value="${t5(f.start)}">` : `<label>はじまり <input type="time" name="start" value="${t5(f.start)}"></label>`}
