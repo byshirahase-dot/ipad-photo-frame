@@ -75,3 +75,5 @@
 - せいかつ（kind:'life'）：おひるごはん・ばんごはん・おふろ・いどう・おやつ。置くだけ、判定やごはんに関係なし
 - 豆知識：js/trivia.js（Sonnet作）triviaFor(dateKey) でその日の1つ。ひよこパネルに表示
 - 保存データは version 2。v1 は normalizeState() で自動変換
+
+- v2 テスト：unit 52件・e2e 31件 合格（Sonnetが更新）。main への反映（公開）はユーザーの許可待ち
