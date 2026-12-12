@@ -11,6 +11,9 @@ import { showEvents } from './celebrate.js';
 const viewEl = document.getElementById('view');
 const routes = { plan: renderPlan, road: renderRoad, collection: renderCollection, settings: renderSettings };
 
+let lastUp = { x: -999, y: -999, t: 0 };
+window.addEventListener('pointerup', (e) => { lastUp = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+
 export const ctx = {
   state: load(),
   ui: { dayOffset: 0 },
@@ -40,6 +43,14 @@ export const ctx = {
       wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><div class="modal-body">${html}</div><div class="modal-buttons"></div></div>`;
       const btns = wrap.querySelector('.modal-buttons');
       const close = (v) => { wrap.remove(); resolve(v); };
+      // 指を離した瞬間に開いたモーダルへ、続けて届く click（ゴーストクリック）で ボタンが押されたり 閉じたりしないようにする
+      const openedAt = Date.now();
+      const opener = { ...lastUp };
+      const settled = () => Date.now() - openedAt > 400;
+      // 開いた直後に、開いたときと同じ場所へ来る click は ゴーストクリックなので すてる
+      const ghost = (e) => Date.now() - openedAt < 600 && opener.t > openedAt - 800
+        && Math.hypot(e.clientX - opener.x, e.clientY - opener.y) < 24;
+      wrap.addEventListener('click', (e) => { if (ghost(e)) { e.stopPropagation(); e.preventDefault(); } }, true);
       buttons.forEach((b, i) => {
         const el = document.createElement('button');
         el.className = `btn ${b.cls || (i === buttons.length - 1 ? 'btn-primary' : '')}`;
@@ -50,9 +61,7 @@ export const ctx = {
         });
         btns.appendChild(el);
       });
-      // 指を離した瞬間に開いたモーダルへ、続けて届く click（ゴーストクリック）で閉じないようにする
-      const openedAt = Date.now();
-      wrap.addEventListener('click', (e) => { if (e.target === wrap && Date.now() - openedAt > 400) close(null); });
+      wrap.addEventListener('click', (e) => { if (e.target === wrap && settled()) close(null); });
       root.appendChild(wrap);
     });
   },

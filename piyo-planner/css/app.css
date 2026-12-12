@@ -111,8 +111,10 @@ body[data-route="road"] #view, body[data-route="collection"] #view, body[data-ro
 .task.short { padding-right: 44px; }
 .task.short .grip { left: auto; right: 40px; width: 70px; height: 100%; align-items: flex-end; padding-bottom: 3px; }
 .task.short .grip i { width: 30px; height: 4px; }
-.grip { position: absolute; left: 0; right: 56px; bottom: 0; height: 18px; display: flex; justify-content: center; align-items: center; touch-action: none; }
-.grip i { width: 48px; height: 6px; border-radius: 3px; background: rgba(0,0,0,.25); }
+.grip { position: absolute; left: 0; right: 56px; bottom: 0; height: 22px; display: flex; justify-content: center; align-items: center; touch-action: none; }
+.grip-top { top: 0; bottom: auto; left: 50%; right: auto; width: 110px; margin-left: -55px; height: 20px; align-items: flex-start; padding-top: 4px; }
+.grip-top i { height: 5px; }
+.grip i { width: 56px; height: 7px; border-radius: 4px; background: rgba(0,0,0,.3); }
 .task.lifting { opacity: .3; }
 .task.life { background: #fff; border: 3px dashed #CDBF9E; box-shadow: none; padding-right: 12px; }
 .task .part { font-size: 13px; background: rgba(255,255,255,.8); border-radius: 8px; padding: 0 6px; margin-left: 6px; }
@@ -312,3 +314,16 @@ td { padding: 4px; }
   .streak-badge { font-size: 14px; }
   .plan-grid { grid-template-columns: 170px 1fr; }
 }
+
+/* v3 */
+.todo-x { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; border: 2px solid rgba(0,0,0,.15); background: rgba(255,255,255,.85); font-size: 16px; font-weight: bold; color: var(--sub); padding: 0; flex: none; }
+.todo-ok + .todo-x { margin-left: 6px; }
+.tray-help { font-size: 13px; color: var(--sub); margin: 6px 0 0; }
+.palette { position: relative; }
+.tray-trash { display: none; }
+.palette.show-tray-trash .tray-trash { display: flex; position: absolute; inset: 0; z-index: 5; align-items: center; justify-content: center; text-align: center; padding: 20px; font-size: 19px; font-weight: bold; color: var(--sub); background: rgba(255,253,245,.93); border-radius: var(--radius); border: 4px dashed var(--line); }
+.palette.tray-trash-hot .tray-trash { background: #FFE3E7; color: var(--danger); border-color: var(--danger); }
+.add-event-btn { margin-left: auto; }
+.adjust { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0; font-size: 15px; color: var(--sub); }
+.adjust .btn { min-width: 100px; }
+.block.fixed.dayonly { border-style: solid; }

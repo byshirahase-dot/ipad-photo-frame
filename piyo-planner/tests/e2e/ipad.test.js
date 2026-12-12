@@ -189,9 +189,9 @@ test('Monday: presets 公文/音読/ピアノ appear in the tray, nothing on the
     assert.match(await page.locator('.day-status').innerText(), /0.*\/.*3/);
     // こうほ: せいかつ chips come first
     const names = await page.locator('.palette .chip .chip-name').allInnerTexts();
-    assert.match(names[0], /おひるごはん/);
-    assert.equal(await page.locator('.palette .chip.life').count(), 5);
-    assert.equal(names.findIndex((n) => /公文/.test(n)) > 4, true);
+    assert.match(names[0], /あさごはん/);
+    assert.equal(await page.locator('.palette .chip.life').count(), 6);
+    assert.equal(names.findIndex((n) => /公文/.test(n)) > 5, true);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
@@ -272,7 +272,7 @@ test('resize via .grip: shorter returns the rest to the tray, longer raises the 
   const { context, page } = await newApp();
   try {
     await dragTodoTo(page, '公文', 15 * 60); // 15:00-15:30
-    let grip = await center(page, '.task .grip');
+    let grip = await center(page, '.task .grip-bottom');
     let g = await geo(page);
     await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 15 * 60 + 14) }); // -> 15 ふん
     let t = (await tasks(page))[0];
@@ -281,14 +281,14 @@ test('resize via .grip: shorter returns the rest to the tray, longer raises the 
     assert.equal(td.total, 30);
     assert.match(await page.locator(todoSel('公文')).innerText(), /のこり 15ふん/);
     // ながくする: 15:44 -> 45 ふん, total が 45 に
-    grip = await center(page, '.task .grip');
+    grip = await center(page, '.task .grip-bottom');
     g = await geo(page);
     await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 15 * 60 + 44) });
     assert.equal((await tasks(page))[0].duration, 45);
     assert.equal((await todos(page))[0].total, 45);
     assert.match(await page.locator(todoSel('公文')).innerText(), /ぜんぶ おいたよ/);
     // 忍者ナイン(16:30)までは のばせない
-    grip = await center(page, '.task .grip');
+    grip = await center(page, '.task .grip-bottom');
     g = await geo(page);
     await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 16 * 60 + 45) });
     assert.equal((await tasks(page))[0].duration, 45);
@@ -731,7 +731,7 @@ test('7-day run awards ribbon at the first milestone; collection shows and equip
 });
 
 // ---------- PWA files ----------
-test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js) with VERSION piyo-v2', async () => {
+test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js) with VERSION piyo-v3', async () => {
   const html = await (await fetch(BASE_URL)).text();
   const href = /<link rel="manifest" href="([^"]+)"/.exec(html)?.[1];
   assert.ok(href, 'manifest link');
@@ -741,10 +741,80 @@ test('manifest link and sw.js are served; sw.js caches every js file (incl. triv
   const sw = await fetch(new URL('sw.js', BASE_URL));
   assert.equal(sw.status, 200);
   const swText = await sw.text();
-  assert.match(swText, /VERSION = 'piyo-v2'/);
+  assert.match(swText, /VERSION = 'piyo-v3'/);
   assert.ok(swText.includes('./js/trivia.js'));
   for (const f of readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js'))) {
     assert.ok(swText.includes(`./js/${f}`), `sw.js is missing js/${f}`);
     assert.equal((await fetch(new URL(`js/${f}`, BASE_URL))).status, 200);
   }
+});
+
+// ---------- v3 ----------
+test('v3: top grip moves the start (end stays), 5-min snap', async () => {
+  const { context, page } = await newApp();
+  try {
+    await dragTodoTo(page, '公文', 15 * 60 + 30); // 15:30-16:00
+    const grip = await center(page, '.task .grip-top i');
+    const g = await geo(page);
+    await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 15 * 60 + 11) });
+    const t = (await tasks(page))[0];
+    assert.deepEqual([t.start, t.duration], [15 * 60 + 10, 50]);
+    assert.equal((await todos(page))[0].total, 50);
+  } finally { await context.close(); }
+});
+
+test('v3: tray ✕ removes a todo; dragging a tray todo onto the palette also removes it', async () => {
+  const { context, page } = await newApp();
+  try {
+    await page.locator(`${todoSel('音読')} .todo-x`).tap();
+    assert.deepEqual((await todos(page)).map((t) => t.name), ['公文', 'ピアノ']);
+    const c = await center(page, todoSel('ピアノ'));
+    const pal = await page.locator('.palette').boundingBox();
+    await dragTo(page, { x: c.x, y: c.y }, { x: pal.x + pal.width / 2, y: pal.y + pal.height / 2 });
+    assert.deepEqual((await todos(page)).map((t) => t.name), ['公文']);
+    await page.locator(chipSel('音読')).tap();
+    assert.deepEqual((await todos(page)).map((t) => t.name), ['公文', '音読']);
+  } finally { await context.close(); }
+});
+
+test('v3: 「いま おわった！」 ends the block now (finished early) and gives food', async () => {
+  const { context, page } = await newApp({ time: jst('2026-12-07T15:00:00') });
+  try {
+    await dragTodoTo(page, '公文', 15 * 60 + 30); // 15:30-16:00
+    await context.clock.setSystemTime(jst('2026-12-07T15:47:00'));
+    await tapAt(page, '.task .block-main');
+    await page.locator('.modal .btn', { hasText: 'いま おわった' }).tap();
+    const t = (await tasks(page))[0];
+    assert.deepEqual([t.start, t.duration, t.done], [15 * 60 + 30, 15, true]);
+    assert.equal((await todos(page))[0].total, 15);
+    assert.equal((await state(page)).chick.food, 1);
+  } finally { await context.close(); }
+});
+
+test('v3: ＋ この日の よてい adds a day-only appointment (not on next Monday), tap → けす', async () => {
+  const { context, page } = await newApp();
+  try {
+    await page.locator('.add-event-btn').tap();
+    await page.fill('.modal [name=name]', 'はいしゃ');
+    await page.fill('.modal [name=start]', '18:00');
+    await page.fill('.modal [name=end]', '18:45');
+    await page.locator('.modal .btn', { hasText: 'いれる' }).tap();
+    await page.waitForSelector('.fixed:has-text("はいしゃ")');
+    const s = await state(page);
+    assert.equal(s.days[MON].events.length, 1);
+    assert.equal(JSON.stringify(s.weekly).includes('はいしゃ'), false);
+    await tapAt(page, '.fixed:has-text("はいしゃ")');
+    await page.locator('.modal .btn', { hasText: 'けす' }).tap();
+    assert.equal((await days(page)).events.length, 0);
+  } finally { await context.close(); }
+});
+
+test('v3: breakfast chip is first in せいかつ and can be placed at 7:00', async () => {
+  const { context, page } = await newApp({ time: jst('2026-12-06T06:30:00') }); // 日曜の朝
+  try {
+    assert.equal((await page.locator('.chip.life .chip-name').first().innerText()).includes('あさごはん'), true);
+    await dragChipTo(page, 'あさごはん', 7 * 60, { dur: 20 });
+    const t = (await tasks(page, '2026-12-06'))[0];
+    assert.deepEqual([t.name, t.start, t.kind], ['あさごはん', 7 * 60, 'life']);
+  } finally { await context.close(); }
 });

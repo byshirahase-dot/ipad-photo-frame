@@ -3,7 +3,7 @@ import { growthStage } from './chick.js';
 
 export const SNAP = 5;
 export const STORAGE_KEY = 'piyo-planner-v1';
-export const VERSION = 2;
+export const VERSION = 3;
 
 // ---------- 日付・時刻 ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -45,7 +45,7 @@ const TEMPLATE_NAMES = [
   ['算ド', 15], ['漢ド', 15], ['英検アプリ', 15], ['漢字道場', 15], ['オンライン英会話', 25], ['ソロタッチ', 15], ['ピアノ', 20],
 ];
 // せいかつ（ごはん・おふろ など）：タイムラインに置くだけ。「おわった」や連続記録には数えない
-const LIFE_NAMES = [['おひるごはん', 45, '🍙'], ['ばんごはん', 45, '🍚'], ['おふろ', 30, '🛁'], ['いどう', 20, '🚶'], ['おやつ', 15, '🍪']];
+const LIFE_NAMES = [['lf6', 'あさごはん', 20, '🍳'], ['lf1', 'おひるごはん', 45, '🍙'], ['lf2', 'ばんごはん', 45, '🍚'], ['lf3', 'おふろ', 30, '🛁'], ['lf4', 'いどう', 20, '🚶'], ['lf5', 'おやつ', 15, '🍪']];
 
 export function defaultState() {
   const weekly = {};
@@ -57,13 +57,13 @@ export function defaultState() {
   return {
     version: VERSION,
     settings: {
-      viewStart: 9 * 60, viewEnd: 21 * 60, closeTime: 20 * 60 + 30, schoolStart: 8 * 60,
+      viewStart: 6 * 60, viewEnd: 21 * 60, closeTime: 20 * 60 + 30, schoolStart: 8 * 60,
       milestones: [7, 14, 30, 60, 100], milestoneEvery: 100,
     },
     weekly,
     templates: [
       ...TEMPLATE_NAMES.map(([name, duration], i) => ({ id: `tp${i + 1}`, name, duration, color: COLORS[i % COLORS.length], kind: 'todo' })),
-      ...LIFE_NAMES.map(([name, duration, icon], i) => ({ id: `lf${i + 1}`, name, duration, color: LIFE_COLOR, icon, kind: 'life' })),
+      ...LIFE_NAMES.map(([id, name, duration, icon]) => ({ id, name, duration, color: LIFE_COLOR, icon, kind: 'life' })),
     ],
     days: {},
     chick: { food: 0, fedCount: 0, crying: false },
@@ -89,7 +89,9 @@ export function normalizeState(raw) {
   s.items = Array.isArray(raw.items) ? raw.items : [];
   s.equipped = { ...d.equipped, ...(raw.equipped || {}) };
   s.equipped.room = { ...(s.equipped.room || {}) };
-  if ((raw.version || 1) < 2) migrateV1(s, d);
+  const ver = raw.version || 1;
+  if (ver < 2) migrateV1(s, d);
+  if (ver < 3) migrateV2(s, d);
   s.version = VERSION;
   return s;
 }
@@ -113,16 +115,28 @@ function migrateV1(s, d) {
   }
 }
 
+/** v2 → v3：あさごはんを追加し、朝も見えるように表示の開始を早める（初期値のままなら） */
+function migrateV2(s, d) {
+  const life = d.templates.filter((t) => t.kind === 'life');
+  life.forEach((t, i) => {
+    if (s.templates.some((x) => x.id === t.id)) return;
+    const firstLife = s.templates.findIndex((x) => x.kind === 'life');
+    if (i === 0 && firstLife >= 0) s.templates.splice(firstLife, 0, t);
+    else s.templates.push(t);
+  });
+  if (s.settings.viewStart === 9 * 60) s.settings.viewStart = 6 * 60;
+}
+
 export function validateBackup(obj) {
   return !!(obj && typeof obj === 'object' && obj.version >= 1 && Array.isArray(obj.templates) && obj.settings && obj.weekly);
 }
 
 // ---------- 1日の予定 ----------
-const emptyDay = () => ({ init: false, overrides: {}, todos: [], tasks: [], extras: [] });
+const emptyDay = () => ({ init: false, overrides: {}, todos: [], tasks: [], extras: [], events: [] });
 export function getDay(state, k, create = false) {
   let day = state.days[k];
   if (!day && create) day = state.days[k] = emptyDay();
-  if (day) { day.overrides ||= {}; day.tasks ||= []; day.extras ||= []; day.todos ||= []; }
+  if (day) { day.overrides ||= {}; day.tasks ||= []; day.extras ||= []; day.todos ||= []; day.events ||= []; }
   return day || emptyDay();
 }
 
@@ -190,6 +204,49 @@ export function removeBlock(state, k, blockId) {
   return b;
 }
 
+/** その日だけの よてい（はいしゃ など） */
+export function addDayEvent(state, k, { name, start, end }) {
+  const ev = { id: uid('de'), name, start, end };
+  getDay(state, k, true).events.push(ev);
+  return ev;
+}
+export function removeDayEvent(state, k, id) {
+  const day = getDay(state, k, true);
+  day.events = day.events.filter((e) => e.id !== id);
+}
+
+/**
+ * ブロックの時間を変える（ゆびで のばす・ちぢめる）。
+ * おわった ブロックを ちぢめたら「はやく おわった」として やることの合計も へらす。
+ * まだの ブロックを ちぢめたら、のこりは「きょうやること」に もどる。のばすと合計が ふえる。
+ */
+export function resizeBlock(state, k, blockId, start, duration) {
+  const day = getDay(state, k);
+  const b = day.tasks.find((t) => t.id === blockId);
+  if (!b) return 0;
+  const old = b.duration;
+  b.start = start;
+  b.duration = duration;
+  if (!b.todoId) return 0;
+  const todo = day.todos.find((t) => t.id === b.todoId);
+  if (todo && b.done && duration < old) todo.total = Math.max(SNAP, todo.total - (old - duration));
+  return syncTodo(state, k, b.todoId);
+}
+
+/** 「いま おわった！」：おわりを いまの時間に そろえて おわったにする */
+export function finishNow(state, k, blockId, nowMin) {
+  const day = getDay(state, k);
+  const b = day.tasks.find((t) => t.id === blockId);
+  if (!b || !b.todoId) return null;
+  b.done = true;
+  const end = snap(nowMin);
+  let food = 0;
+  if (end > b.start && end !== b.start + b.duration && canPlace(state, k, b.start, end - b.start, b.id)) {
+    food = resizeBlock(state, k, b.id, b.start, end - b.start);
+  } else food = syncTodo(state, k, b.todoId);
+  return { task: b, food };
+}
+
 /** ブロックを はんぶんに：のこりは「きょうやること」にもどる */
 export function halveBlock(state, k, blockId) {
   const b = getDay(state, k).tasks.find((t) => t.id === blockId);
@@ -208,7 +265,7 @@ export function fixedForDay(state, k, { includeRemoved = false } = {}) {
     base.push({ id: 'school', name: 'がっこう', start: state.settings.schoolStart, end: w.schoolEnd, kind: 'school' });
   }
   for (const e of w.events) base.push({ id: e.id, name: e.name, start: e.start, end: e.end, kind: 'event' });
-  const out = [];
+  const out = day.events.map((e) => ({ ...e, kind: 'event', dayOnly: true }));
   for (const b of base) {
     const o = day.overrides[b.id];
     if (o?.removed) { if (includeRemoved) out.push({ ...b, removed: true }); continue; }
