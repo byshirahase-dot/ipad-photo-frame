@@ -114,10 +114,10 @@ export function renderPlan(root, ctx) {
         </section>
         <aside class="palette">
           ${locked ? '<p class="hint">この日は もう かえられないよ</p>' : '<p class="hint">ひっぱって うえの「やること」か じかんに おいてね</p>'}
-          <h3>こうほ</h3>
-          <div class="chips">${studyChips}</div>
           <h3>せいかつ</h3>
           <div class="chips">${lifeChips}</div>
+          <h3>こうほ</h3>
+          <div class="chips">${studyChips}</div>
           ${locked ? '' : '<button class="btn add-btn">＋ あたらしく つくる</button>'}
         </aside>
         <div class="trash">ここに もどすと はずせるよ</div>
