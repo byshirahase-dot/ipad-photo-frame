@@ -1,7 +1,7 @@
 // メイン画面：きょうやること＋こうほ＋タイムライン＋ひよこ
 import {
   dateKey, addDays, parseKey, fmtTime, parseTime, snap, WEEK_NAMES, uid, COLORS, LIFE_COLOR, SNAP,
-  getDay, ensureDay, fixedForDay, canPlace, canMoveFixed, isLocked, firstFreeSlot, setDone, minutesOfDay,
+  getDay, ensureDay, fixedForDay, canPlace, canMoveFixed, findOverlaps, layoutColumns, isLocked, firstFreeSlot, setDone, minutesOfDay,
   addTodo, removeTodo, placeBlock, removeBlock, halveBlock, syncTodo, unplacedMin, doneMin, isTodoComplete, blocksOf,
   resizeBlock, finishNow, addDayEvent, removeDayEvent,
 } from './logic.js';
@@ -69,10 +69,21 @@ export function renderPlan(root, ctx) {
     ticks += `<div class="tick ${hour ? 'hour' : m % 30 === 0 ? 'half' : ''}" style="top:${y(m)}px">${hour ? `<span>${hourLabel(m / 60)}</span>` : ''}</div>`;
   }
 
+  const overlapsNow = findOverlaps(st, key);
+  const clashIds = new Set(overlapsNow.flatMap((o) => o.ids));
+  const cols = layoutColumns([
+    ...fixed.map((f) => ({ id: `f:${f.id}`, start: f.start, end: f.end })),
+    ...day.tasks.map((t) => ({ id: t.id, start: t.start, end: t.start + t.duration })),
+  ]);
+  const colStyle = (id) => {
+    const c = cols[id];
+    if (!c || c.cols < 2) return '';
+    return `left:calc(${(100 * c.col) / c.cols}% + ${c.col ? 2 : 0}px);right:auto;width:calc(${100 / c.cols}% - 2px);`;
+  };
   const fixedHtml = fixed.map((f) => {
     const a = Math.max(f.start, s.viewStart), b = Math.min(f.end, s.viewEnd);
     if (b <= a) return '';
-    return `<div class="block fixed kind-${f.kind} ${f.overridden ? 'overridden' : ''}" data-fixed="${f.id}" style="top:${y(a)}px;height:${(b - a) * PPM}px">
+    return `<div class="block fixed kind-${f.kind} ${f.overridden ? 'overridden' : ''} ${clashIds.has(`f:${f.id}`) ? 'clash' : ''}" data-fixed="${f.id}" style="top:${y(a)}px;height:${(b - a) * PPM}px;${colStyle(`f:${f.id}`)}">
       <span class="time">${f.kind === 'school' ? `${fmtTime(f.end)} げこう` : range(f.start, f.end)}</span><span class="name">${esc(f.name)}</span>${f.overridden || f.dayOnly ? '<span class="tag">この日だけ</span>' : ''}</div>`;
   }).join('');
 
@@ -80,8 +91,8 @@ export function renderPlan(root, ctx) {
     const life = isLife(t);
     const parts = life ? [] : blocksOf(day, t.todoId);
     const partLabel = parts.length > 1 ? `<span class="part">${parts.sort((a, b) => a.start - b.start).indexOf(t) + 1}/${parts.length}</span>` : '';
-    return `<div class="block task ${life ? 'life' : ''} ${t.done ? 'done' : ''} ${t.duration <= 10 ? 'short' : ''}" data-id="${t.id}"
-      style="top:${y(t.start)}px;height:${t.duration * PPM}px;--c:${t.color}">
+    return `<div class="block task ${life ? 'life' : ''} ${t.done ? 'done' : ''} ${t.duration <= 10 ? 'short' : ''} ${clashIds.has(t.id) ? 'clash' : ''}" data-id="${t.id}"
+      style="top:${y(t.start)}px;height:${t.duration * PPM}px;--c:${t.color};${colStyle(t.id)}">
       <div class="block-main"><span class="time">${range(t.start, t.start + t.duration)}</span><span class="name">${t.icon ? `${t.icon} ` : ''}${esc(t.name)}</span>${partLabel}</div>
       ${canCheck && !life ? `<button class="check" aria-label="おわった">${t.done ? '✓' : ''}</button>` : ''}
       ${locked ? '' : `${t.duration > 10 ? '<div class="grip grip-top" aria-label="はじまりを かえる"><i></i></div>' : ''}<div class="grip grip-bottom" aria-label="おわりを かえる"><i></i></div>`}
@@ -152,12 +163,6 @@ export function renderPlan(root, ctx) {
     const d = getDay(st, key, true);
     const saved = d.overrides[b.dataset.restore];
     delete d.overrides[b.dataset.restore];
-    const f = fixedForDay(st, key).find((x) => x.id === b.dataset.restore);
-    if (f && !canMoveFixed(st, key, f.id, f.start, f.end)) {
-      d.overrides[b.dataset.restore] = saved;
-      ctx.toast('やることと かさなるので もどせないよ');
-      return;
-    }
     ctx.save(); ctx.render();
   }));
   root.querySelector('.add-btn')?.addEventListener('click', () => addNewDialog(ctx, key));
@@ -256,7 +261,7 @@ function setupDrag(root, ctx, key, locked) {
     if (drag.from === 'cand' && !isLife(drag.item)) todayPanel.classList.add('can-drop');
     const p = document.createElement('div');
     p.className = 'preview';
-    p.innerHTML = '<span class="pv-time"></span><span class="pv-ng">ここは おけないよ</span>';
+    p.innerHTML = '<span class="pv-time"></span><span class="pv-ng">かさなるけど おけるよ</span>';
     tl.appendChild(p);
     drag.preview = p;
   }
@@ -284,8 +289,9 @@ function setupDrag(root, ctx, key, locked) {
       const endMin = s.viewStart + (drag.cy - tr.top) / PPM;
       const dur = Math.max(SNAP, Math.min(snap(endMin - t.start), s.viewEnd - t.start));
       drag.newDuration = dur;
-      drag.valid = canPlace(st, key, t.start, dur, t.id);
-      place(p, t.start, dur, drag.valid);
+      drag.valid = true;
+      drag.clash = !canPlace(st, key, t.start, dur, t.id);
+      place(p, t.start, dur, !drag.clash);
       return;
     }
     if (drag.mode === 'resize-top') {
@@ -294,8 +300,9 @@ function setupDrag(root, ctx, key, locked) {
       const st0 = Math.max(s.viewStart, Math.min(snap(s.viewStart + (drag.cy - tr.top) / PPM), end - SNAP));
       drag.newStart = st0;
       drag.newDuration = end - st0;
-      drag.valid = canPlace(st, key, st0, end - st0, t.id);
-      place(p, st0, end - st0, drag.valid);
+      drag.valid = true;
+      drag.clash = !canPlace(st, key, st0, end - st0, t.id);
+      place(p, st0, end - st0, !drag.clash);
       return;
     }
     drag.ghost.style.transform = `translate(${drag.cx - drag.grabX}px, ${drag.cy - drag.grabY}px)`;
@@ -311,16 +318,17 @@ function setupDrag(root, ctx, key, locked) {
     let start = snap(s.viewStart + (drag.cy - tr.top - drag.grabY) / PPM);
     start = Math.max(s.viewStart, Math.min(start, s.viewEnd - drag.duration));
     drag.start = start;
-    drag.valid = canPlace(st, key, start, drag.duration, drag.task?.id);
+    drag.valid = true;
+    drag.clash = !canPlace(st, key, start, drag.duration, drag.task?.id);
     drag.ghost.classList.add('over');
-    place(p, start, drag.duration, drag.valid);
+    place(p, start, drag.duration, !drag.clash);
   }
 
   function place(p, start, dur, ok) {
     p.style.display = '';
     p.style.top = `${(start - s.viewStart) * PPM}px`;
     p.style.height = `${dur * PPM}px`;
-    p.classList.toggle('ng', !ok);
+    p.classList.toggle('warn', !ok);
     p.classList.toggle('ok', ok);
     p.querySelector('.pv-time').textContent = range(start, start + dur);
   }
@@ -348,7 +356,8 @@ function setupDrag(root, ctx, key, locked) {
     const d = drag;
     cleanup();
     if (!d.active) { d.onTap?.(); return; }
-    const clash = () => ctx.toast('そこは ほかの よていと かさなるよ');
+    const clash = () => {};
+    const warn = () => ctx.toast('かさなって いるよ！ だいじょうぶ？');
     if (d.mode === 'resize' || d.mode === 'resize-top') {
       const ns = d.mode === 'resize-top' ? d.newStart : d.task.start;
       if (d.valid && (d.newDuration !== d.task.duration || ns !== d.task.start)) {
@@ -356,6 +365,7 @@ function setupDrag(root, ctx, key, locked) {
         resizeBlock(st, key, d.task.id, ns, d.newDuration);
         ctx.save();
         if (d.task.todoId) ctx.toast(longer ? `${d.newDuration}ふんに のばしたよ` : d.task.done ? `はやく おわったね！ ${d.newDuration}ふんに したよ` : `${d.newDuration}ふんに したよ。のこりは「やること」に もどったよ`);
+        if (d.clash) warn();
       } else if (!d.valid) ctx.toast('ほかの よていと かさなるよ');
     } else if (d.mode === 'new') {
       if (d.over && d.valid) {
@@ -369,6 +379,7 @@ function setupDrag(root, ctx, key, locked) {
         }
         ctx.save();
         ctx.toast(`${fmtTime(d.start)}に「${d.item.name}」を おいたよ`);
+        if (d.clash) warn();
       } else if (d.over) clash();
       else if (d.from === 'cand' && !isLife(d.item) && d.overTray) addToTray(ctx, key, d.item, false);
       else if (d.from === 'tray' && d.overPalette) {
@@ -377,7 +388,7 @@ function setupDrag(root, ctx, key, locked) {
         ctx.toast(`「${d.todo.name}」を やることから はずしたよ`);
       }
     } else if (d.mode === 'move') {
-      if (d.over && d.valid) { d.task.start = d.start; ctx.save(); }
+      if (d.over && d.valid) { d.task.start = d.start; ctx.save(); if (d.clash) warn(); }
       else if (d.over) clash();
       else if (d.overLeft) {
         removeBlock(st, key, d.task.id);
@@ -512,7 +523,6 @@ function taskDialog(ctx, key, task) {
   w.querySelectorAll('[data-adj]').forEach((b) => b.addEventListener('click', () => {
     const nd = task.duration + Number(b.dataset.adj);
     if (nd < SNAP || task.start + nd > st.settings.viewEnd) return;
-    if (!canPlace(st, key, task.start, nd, task.id)) { ctx.toast('ほかの よていと かさなるよ'); return; }
     resizeBlock(st, key, task.id, task.start, nd);
     ctx.save(); ctx.render();
     w.querySelector('.dlg-time').textContent = `${range(task.start, task.start + task.duration)}（${task.duration}ふん）`;
@@ -533,7 +543,6 @@ function dayEventDialog(ctx, key) {
       const end = parseTime(w.querySelector('[name=end]').value);
       if (!name) return showErr(w, 'なまえを いれてね');
       if (start == null || end == null || end <= start) return showErr(w, 'じかんを たしかめてね');
-      if (!canPlace(st, key, start, end - start)) return showErr(w, 'ほかの よていと かさなるよ');
       addDayEvent(st, key, { name, start, end });
       ctx.save(); ctx.render();
       ctx.toast(`「${name}」を いれたよ`);
@@ -559,7 +568,6 @@ function fixedDialog(ctx, key, fixedId) {
           const start = parseTime(w.querySelector('[name=start]').value);
           const end = parseTime(w.querySelector('[name=end]').value);
           if (start == null || end == null || end <= start) return showErr(w, 'じかんを たしかめてね');
-          if (!canMoveFixed(st, key, f.id, start, end)) return showErr(w, 'ほかの よていと かさなるよ');
           Object.assign(getDay(st, key, true).events.find((e) => e.id === f.id), { start, end });
           ctx.save(); ctx.render();
         } },
@@ -582,18 +590,12 @@ function fixedDialog(ctx, key, fixedId) {
     const d = getDay(st, key, true);
     const saved = d.overrides[f.id];
     delete d.overrides[f.id];
-    const back = fixedForDay(st, key).find((x) => x.id === f.id);
-    if (back && !canMoveFixed(st, key, f.id, back.start, back.end)) {
-      d.overrides[f.id] = saved;
-      return showErr(w, 'やることと かさなるので もどせないよ');
-    }
     ctx.save(); ctx.render();
   } });
   buttons.push({ label: 'この日だけ かえる', cls: 'btn-primary', onClick: (w) => {
     const start = parseTime(w.querySelector('[name=start]').value);
     const end = parseTime(w.querySelector('[name=end]').value);
     if (start == null || end == null || end <= start) return showErr(w, 'じかんを たしかめてね');
-    if (!canMoveFixed(st, key, f.id, start, end)) return showErr(w, 'ほかの よていと かさなるよ');
     getDay(st, key, true).overrides[f.id] = { start, end };
     ctx.save(); ctx.render();
   } });

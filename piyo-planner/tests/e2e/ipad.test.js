@@ -232,23 +232,37 @@ test('the same tray drag also works with a real mouse', async () => {
   } finally { await context.close(); }
 });
 
-test('overlap preview: .ng on 忍者ナイン (17:00) and on school; .ok on a free spot', async () => {
+test('overlap: preview warns (.warn) but the drop is allowed; blocks sit side by side; ぴよちゃん tells the times', async () => {
   const { context, page } = await newApp();
   try {
     const to = await dragTodoTo(page, '公文', 17 * 60, { release: false });
     const pv = page.locator('.preview');
-    assert.ok(await pv.evaluate((e) => e.classList.contains('ng')));
-    assert.ok(await pv.locator('.pv-ng').isVisible());
-    assert.match(await pv.locator('.pv-ng').innerText(), /ここは おけないよ/);
+    assert.ok(await pv.evaluate((e) => e.classList.contains('warn')));
+    assert.match(await pv.locator('.pv-ng').innerText(), /かさなるけど おけるよ/);
     await release_(page, to);
-    assert.equal((await tasks(page)).length, 0);
-    assert.equal(await page.locator('.task').count(), 0);
-    const to2 = await dragTodoTo(page, '公文', 16 * 60, { release: false });
-    assert.ok(await page.locator('.preview').evaluate((e) => e.classList.contains('ok') && !e.classList.contains('ng')));
-    await release_(page, to2);
-    assert.equal((await tasks(page)).length, 1);
-    await dragTodoTo(page, '音読', 14 * 60, { dur: 10 });
-    assert.equal((await tasks(page)).length, 1, 'school drop rejected');
+    const t = await tasks(page);
+    assert.deepEqual(t.map((x) => [x.start, x.duration]), [[17 * 60, 30]]);
+    // 重なりの しるしと よこならび
+    const blk = page.locator('.task.clash');
+    assert.equal(await blk.count(), 1);
+    assert.equal(await page.locator('.fixed.clash').count(), 1);
+    const w1 = (await blk.boundingBox()).width, w2 = (await page.locator('.timeline').boundingBox()).width;
+    assert.ok(w1 < w2 * 0.6, 'overlapping block is narrowed');
+    // ぴよちゃんの ふきだし
+    const bubble = page.locator('.chick-panel .bubble');
+    assert.ok(await bubble.evaluate((e) => e.classList.contains('alert')));
+    assert.match(await bubble.innerText(), /17:00から 17:30が かさなっちゃってるよ/);
+    assert.match(await bubble.innerText(), /公文/);
+    // 空いている所へ うごかすと 消える
+    const free = await dragTodoTo(page, '音読', 18 * 60, { release: false, dur: 10 });
+    assert.ok(await page.locator('.preview').evaluate((e) => e.classList.contains('ok') && !e.classList.contains('warn')));
+    await release_(page, free);
+    await geo(page, 17 * 60 + 60);
+    const b = await page.locator('.task.clash').boundingBox();
+    const g = await geo(page);
+    await dragTo(page, { x: b.x + 20, y: b.y + 40 }, { x: g.left + g.width / 3, y: yOf(g, 19 * 60) + 40 });
+    assert.equal(await page.locator('.clash').count(), 0);
+    assert.doesNotMatch(await bubble.innerText(), /かさなっちゃってる/);
   } finally { await context.close(); }
 });
 
@@ -268,7 +282,7 @@ test('move an existing block to another time', async () => {
   } finally { await context.close(); }
 });
 
-test('resize via .grip: shorter returns the rest to the tray, longer raises the total (5 min snap, blocked by 忍者)', async () => {
+test('resize via .grip: shorter returns the rest to the tray, longer raises the total (5 min snap, may overlap 忍者)', async () => {
   const { context, page } = await newApp();
   try {
     await dragTodoTo(page, '公文', 15 * 60); // 15:00-15:30
@@ -287,11 +301,13 @@ test('resize via .grip: shorter returns the rest to the tray, longer raises the 
     assert.equal((await tasks(page))[0].duration, 45);
     assert.equal((await todos(page))[0].total, 45);
     assert.match(await page.locator(todoSel('公文')).innerText(), /ぜんぶ おいたよ/);
-    // 忍者ナイン(16:30)までは のばせない
+    // 忍者ナイン(16:30)に かさなっても のばせる（ぴよちゃんが おしえる）
+    g = await geo(page, 16 * 60);
     grip = await center(page, '.task .grip-bottom');
     g = await geo(page);
     await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 16 * 60 + 45) });
-    assert.equal((await tasks(page))[0].duration, 45);
+    assert.equal((await tasks(page))[0].duration, 105);
+    assert.match(await page.locator('.chick-panel .bubble').innerText(), /16:30から 16:45が かさなっちゃってるよ/);
   } finally { await context.close(); }
 });
 
@@ -816,5 +832,19 @@ test('v3: breakfast chip is first in せいかつ and can be placed at 7:00', as
     await dragChipTo(page, 'あさごはん', 7 * 60, { dur: 20 });
     const t = (await tasks(page, '2026-12-06'))[0];
     assert.deepEqual([t.name, t.start, t.kind], ['あさごはん', 7 * 60, 'life']);
+  } finally { await context.close(); }
+});
+
+test('v4: chick panel scrolls so the whole trivia card can be read (iPad mini landscape)', async () => {
+  const { context, page } = await newApp({ device: 'iPad Mini landscape' });
+  try {
+    const r = await page.locator('.chick-panel').evaluate((e) => {
+      e.scrollTop = e.scrollHeight;
+      const card = e.querySelector('.trivia').getBoundingClientRect();
+      const box = e.getBoundingClientRect();
+      return { style: getComputedStyle(e).overflowY, cardBottom: card.bottom, boxBottom: box.bottom };
+    });
+    assert.equal(r.style, 'auto');
+    assert.ok(r.cardBottom <= r.boxBottom + 1, 'trivia card fully visible after scrolling');
   } finally { await context.close(); }
 });
