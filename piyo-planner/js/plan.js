@@ -4,7 +4,7 @@ import {
   getDay, ensureDay, fixedForDay, canPlace, canMoveFixed, findOverlaps, layoutColumns, isLocked, firstFreeSlot, setDone, minutesOfDay,
   addTodo, removeTodo, placeBlock, removeBlock, halveBlock, syncTodo, unplacedMin, doneMin, isTodoComplete, blocksOf,
   resizeBlock, finishNow, addDayEvent, removeDayEvent,
-  autoSchedule, autoStart, piecesOf, placeNext, nextCursor, setVariant, nextVariant,
+  autoSchedule, autoStart, piecesOf, placeNext, nextCursor, setVariant, nextVariant, undoneBlocks, clearUndone, restoreUndone,
 } from './logic.js';
 import { renderPanel, flyFood } from './panel.js';
 
@@ -126,9 +126,10 @@ export function renderPlan(root, ctx) {
       <div class="left">
         <section class="today-panel">
           <h2>${key === today ? 'きょう' : 'あした'} やること</h2>
-          ${!locked && day.todos.some((t) => unplacedMin(day, t) > 0) ? `<div class="auto-btns">
+          ${locked ? '' : day.todos.some((t) => unplacedMin(day, t) > 0) ? `<div class="auto-btns">
             <button class="btn auto-btn">✨おまかせで<br>ならべる</button>
-            <button class="btn order-btn">👆じゅんばん<br>を きめる</button></div>` : ''}
+            <button class="btn order-btn">👆じゅんばん<br>を きめる</button></div>`
+            : undoneBlocks(day).length ? '<div class="auto-btns one"><button class="btn redo-btn">🔄 ならべなおす</button></div>' : ''}
           <div class="tray">${trayHtml || `<p class="tray-empty">${locked ? 'なにも なかったよ' : 'したの こうほを タップするか、ここに ひっぱってね'}</p>`}</div>
           <div class="drop-hint">ここに おくと やることに なるよ</div>
           ${locked ? '' : '<p class="tray-help">こうほを タップで いれる・✕で はずす</p>'}
@@ -176,6 +177,7 @@ export function renderPlan(root, ctx) {
   root.querySelector('.add-event-btn')?.addEventListener('click', () => dayEventDialog(ctx, key));
   root.querySelector('.auto-btn')?.addEventListener('click', () => autoDialog(ctx, key));
   root.querySelector('.order-btn')?.addEventListener('click', () => orderDialog(ctx, key));
+  root.querySelector('.redo-btn')?.addEventListener('click', () => redoDialog(ctx, key));
   root.querySelectorAll('.todo-x').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
     const todo = day.todos.find((t) => t.id === b.closest('.todo').dataset.todo);
@@ -508,11 +510,15 @@ const nowFor = (key) => (key === dateKey(new Date()) ? minutesOfDay(new Date()) 
 const blockLine = (b) => `<li style="--c:${b.color}"><span class="ol-time">${range(b.start, b.start + b.duration)}</span>${esc(b.name)}</li>`;
 
 /** おまかせ：のこりを ぜんぶ ならべて、けっかを みせる（もとに もどせる） */
-function autoDialog(ctx, key) {
+function autoDialog(ctx, key, saved = null) {
   const st = ctx.state;
   const { placed, left } = autoSchedule(st, key, nowFor(key));
   const day = getDay(st, key);
-  if (!placed.length) { ctx.toast('あいている じかんが ないよ'); return; }
+  if (!placed.length) {
+    if (saved) { restoreUndone(st, key, saved); ctx.save(); ctx.render(); }
+    ctx.toast('あいている じかんが ないよ');
+    return;
+  }
   ctx.save(); ctx.render();
   const blocks = placed.map((id) => day.tasks.find((t) => t.id === id)).sort((a, b) => a.start - b.start);
   const leftNames = left.map((id) => day.todos.find((t) => t.id === id)?.name).filter(Boolean);
@@ -522,14 +528,18 @@ function autoDialog(ctx, key) {
       ${leftNames.length ? `<p class="dlg-error">じかんが たりなくて はいらなかった：${leftNames.map(esc).join('、')}</p>` : ''}
       <p class="dlg-hint">あとから ひっぱって うごかせるよ</p>`,
     buttons: [
-      { label: 'もとに もどす', onClick: () => { placed.forEach((id) => removeBlock(st, key, id)); ctx.save(); ctx.render(); } },
+      { label: 'もとに もどす', onClick: () => {
+        if (saved) restoreUndone(st, key, saved);
+        else placed.forEach((id) => removeBlock(st, key, id));
+        ctx.save(); ctx.render();
+      } },
       { label: 'これで いいよ', cls: 'btn-primary' },
     ],
   });
 }
 
 /** じゅんばんを きめる：「つぎは なにを やる？」→ えらんだ じゅんに あいている時間へ */
-function orderDialog(ctx, key) {
+function orderDialog(ctx, key, saved = null) {
   const st = ctx.state;
   let cursor = autoStart(st, key, nowFor(key));
   const placed = [];
@@ -543,6 +553,7 @@ function orderDialog(ctx, key) {
         if (p) { removeBlock(st, key, p.id); cursor = p.cursor; ctx.save(); ctx.render(); draw(); }
         return false;
       } },
+      ...(saved ? [{ label: 'もとに もどす', onClick: () => { restoreUndone(st, key, saved); ctx.save(); ctx.render(); } }] : []),
       { label: 'おしまい', cls: 'btn-primary' },
     ],
   });
@@ -568,6 +579,26 @@ function orderDialog(ctx, key) {
     }));
   };
   draw();
+}
+
+/** ならべなおす：まだの やることを いったん はずして、おまかせ か じゅんばん で もういちど */
+function redoDialog(ctx, key) {
+  const st = ctx.state;
+  const start = (fn) => () => {
+    const saved = clearUndone(st, key);
+    ctx.save(); ctx.render();
+    setTimeout(() => fn(ctx, key, saved), 0);
+  };
+  ctx.modal({
+    html: `<h3 class="dlg-title">どうやって ならべなおす？</h3>
+      <p class="dlg-hint">まだ おわっていない やることを いったん はずして、ならべなおすよ。<br>おわったもの・ごはん・おでかけ などは そのままだよ。</p>`,
+    cls: 'redo-modal',
+    buttons: [
+      { label: '✨ おまかせで ならべる', cls: 'btn-primary auto-choice', onClick: start(autoDialog) },
+      { label: '👆 じゅんばんを きめる', cls: 'order-choice', onClick: start(orderDialog) },
+      { label: 'やめる', cls: 'cancel' },
+    ],
+  });
 }
 
 function taskDialog(ctx, key, task) {
