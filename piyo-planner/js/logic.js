@@ -289,6 +289,53 @@ export function canPlace(state, k, start, duration, ignoreTaskId = null) {
   return true;
 }
 
+/** 置ける範囲の中か（重なっていても よい） */
+export function inBounds(state, start, duration) {
+  return duration >= SNAP && start >= 0 && start + duration <= 1440;
+}
+
+/** その日に 重なっている ところの一覧 [{start, end, names:[a,b], ids:[a,b]}]（はやい順） */
+export function findOverlaps(state, k) {
+  const items = [
+    ...fixedForDay(state, k).map((f) => ({ id: `f:${f.id}`, name: f.name, start: f.start, end: f.end })),
+    ...getDay(state, k).tasks.map((t) => ({ id: t.id, name: t.name, start: t.start, end: t.start + t.duration })),
+  ];
+  const out = [];
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i], b = items[j];
+      if (overlaps(a.start, a.end, b.start, b.end)) {
+        out.push({ start: Math.max(a.start, b.start), end: Math.min(a.end, b.end), names: [a.name, b.name], ids: [a.id, b.id] });
+      }
+    }
+  }
+  return out.sort((x, y) => x.start - y.start);
+}
+
+/** 重なるブロックを よこに ならべるための 列わり：id → {col, cols} */
+export function layoutColumns(blocks) {
+  const sorted = [...blocks].sort((a, b) => a.start - b.start || b.end - a.end);
+  const out = {};
+  let group = [], groupEnd = -1;
+  const flush = () => {
+    const colEnds = [];
+    for (const b of group) {
+      let c = colEnds.findIndex((e) => e <= b.start);
+      if (c < 0) { c = colEnds.length; colEnds.push(b.end); } else colEnds[c] = b.end;
+      out[b.id] = { col: c, cols: 0 };
+    }
+    for (const b of group) out[b.id].cols = colEnds.length;
+    group = [];
+  };
+  for (const b of sorted) {
+    if (group.length && b.start >= groupEnd) flush();
+    group.push(b);
+    groupEnd = Math.max(groupEnd, b.end);
+  }
+  if (group.length) flush();
+  return out;
+}
+
 /** 決まった予定を、その日だけ別の時間にできるか（ブロックと重ならないか） */
 export function canMoveFixed(state, k, fixedId, start, end) {
   if (!(end > start) || start < 0 || end > 1440) return false;

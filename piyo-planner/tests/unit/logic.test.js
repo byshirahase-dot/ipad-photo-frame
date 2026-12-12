@@ -611,3 +611,23 @@ describe('v3: resize, finish early, day events, breakfast', () => {
     assert.equal(normalizeState(JSON.parse(JSON.stringify(custom))).settings.viewStart, 7 * 60);
   });
 });
+
+describe('v4: overlaps', async () => {
+  const { findOverlaps, layoutColumns } = await import('../../js/logic.js');
+  test('findOverlaps lists overlapping time ranges with names (tasks and fixed)', () => {
+    const st = defaultState();
+    placeBlock(st, MON, { name: '公文', color: '#f00', start: 16 * 60, duration: 30 });
+    placeBlock(st, MON, { name: 'ピアノ', color: '#0f0', start: 16 * 60 + 15, duration: 20 });
+    const ov = findOverlaps(st, MON);
+    assert.deepEqual(ov.map((o) => [o.start, o.end, o.names.join('+')]), [[975, 990, '公文+ピアノ'], [990, 995, '忍者ナイン+ピアノ']]);
+  });
+  test('no overlaps -> empty', () => {
+    const st = defaultState();
+    placeBlock(st, MON, { name: '公文', color: '#f00', start: 18 * 60, duration: 30 });
+    assert.deepEqual(findOverlaps(st, MON), []);
+  });
+  test('layoutColumns puts overlapping blocks side by side, others full width', () => {
+    const c = layoutColumns([{ id: 'a', start: 0, end: 30 }, { id: 'b', start: 15, end: 40 }, { id: 'c', start: 60, end: 90 }]);
+    assert.deepEqual(c, { a: { col: 0, cols: 2 }, b: { col: 1, cols: 2 }, c: { col: 0, cols: 1 } });
+  });
+});

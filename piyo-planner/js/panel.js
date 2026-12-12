@@ -1,6 +1,6 @@
 // ひよこのパネル：ひよこ・ふきだし・ごはん
 import { chickSVG, growthStage, STAGE_NAMES } from './chick.js';
-import { getDay, feed, dateKey, isTodoComplete } from './logic.js';
+import { getDay, feed, dateKey, isTodoComplete, findOverlaps, fmtTime } from './logic.js';
 import { triviaFor } from './trivia.js';
 
 const SEED = `<svg viewBox="0 0 40 40" class="seed-svg"><ellipse cx="20" cy="22" rx="11" ry="14" fill="#F6C66B" stroke="#C98A2E" stroke-width="2.5"/><path d="M15 16 Q20 12 25 16" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/></svg>`;
@@ -13,6 +13,15 @@ export function chickMarkup(ctx, mood) {
     equipped: st.equipped,
     items: ctx.itemsById,
   });
+}
+
+/** 重なっている ところを ぴよちゃんが おしえる */
+export function overlapMessage(ctx, key) {
+  const ov = findOverlaps(ctx.state, key);
+  if (!ov.length) return null;
+  const o = ov[0];
+  const more = ov.length > 1 ? `（ほかにも ${ov.length - 1}こ）` : '';
+  return `${fmtTime(o.start)}から ${fmtTime(o.end)}が かさなっちゃってるよ！<small>「${o.names[0]}」と「${o.names[1]}」${more}</small>`;
 }
 
 function message(ctx, key) {
@@ -32,7 +41,8 @@ export function renderPanel(el, ctx, key) {
   const food = st.chick.food;
   const shown = Math.min(food, 8);
   const stage = growthStage(st.chick.fedCount);
-  el.innerHTML = `<div class="bubble">${message(ctx, key)}</div>
+  const ov = overlapMessage(ctx, key);
+  el.innerHTML = `<div class="bubble ${ov ? 'alert' : ''}">${ov || message(ctx, key)}</div>
     <div class="chick-stage" aria-label="ひよこ">${chickMarkup(ctx)}<div class="fx"></div></div>
     <div class="stage-name">${STAGE_NAMES[stage]}</div>
     ${triviaCard(key)}
