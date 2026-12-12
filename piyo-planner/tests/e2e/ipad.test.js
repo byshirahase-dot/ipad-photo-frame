@@ -238,7 +238,7 @@ test('overlap: preview warns (.warn) but the drop is allowed; blocks sit side by
     const to = await dragTodoTo(page, '公文', 17 * 60, { release: false });
     const pv = page.locator('.preview');
     assert.ok(await pv.evaluate((e) => e.classList.contains('warn')));
-    assert.match(await pv.locator('.pv-ng').innerText(), /かさなるけど おけるよ/);
+    assert.equal(await pv.locator('.pv-ng').count(), 0, 'no extra message on the preview');
     await release_(page, to);
     const t = await tasks(page);
     assert.deepEqual(t.map((x) => [x.start, x.duration]), [[17 * 60, 30]]);
@@ -846,5 +846,17 @@ test('v4: chick panel scrolls so the whole trivia card can be read (iPad mini la
     });
     assert.equal(r.style, 'auto');
     assert.ok(r.cardBottom <= r.boxBottom + 1, 'trivia card fully visible after scrolling');
+  } finally { await context.close(); }
+});
+
+test('v5: in the tray, todos not yet placed come first, then placed, then done', async () => {
+  const { context, page } = await newApp();
+  try {
+    assert.deepEqual(await page.locator('.todo .todo-name').allInnerTexts(), ['公文', '音読', 'ピアノ']);
+    await dragTodoTo(page, '公文', 16 * 60); // 公文 を おく → したへ
+    assert.deepEqual(await page.locator('.todo .todo-name').allInnerTexts(), ['音読', 'ピアノ', '公文']);
+    await dragTodoTo(page, '音読', 18 * 60, { dur: 10 });
+    await page.locator('.task:has-text("音読") .check').tap(); // 音読 は できた → いちばん した
+    assert.deepEqual(await page.locator('.todo .todo-name').allInnerTexts(), ['ピアノ', '公文', '音読']);
   } finally { await context.close(); }
 });

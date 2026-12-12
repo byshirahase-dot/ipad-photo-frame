@@ -42,7 +42,10 @@ export function renderPlan(root, ctx) {
   const y = (min) => (min - s.viewStart) * PPM;
 
   // きょうやること（トレイ）
-  const trayHtml = day.todos.map((t) => {
+  // まだ おいていない ものを うえに（つぎに、おいたけど まだ おわっていない もの → できた もの）
+  const trayRank = (t) => (isTodoComplete(day, t) ? 2 : unplacedMin(day, t) > 0 ? 0 : 1);
+  const trayOrder = day.todos.map((t, i) => [t, i]).sort((a, b) => trayRank(a[0]) - trayRank(b[0]) || a[1] - b[1]).map(([t]) => t);
+  const trayHtml = trayOrder.map((t) => {
     const un = unplacedMin(day, t);
     const done = isTodoComplete(day, t);
     const pct = Math.round((doneMin(day, t) / t.total) * 100);
@@ -261,7 +264,7 @@ function setupDrag(root, ctx, key, locked) {
     if (drag.from === 'cand' && !isLife(drag.item)) todayPanel.classList.add('can-drop');
     const p = document.createElement('div');
     p.className = 'preview';
-    p.innerHTML = '<span class="pv-time"></span><span class="pv-ng">かさなるけど おけるよ</span>';
+    p.innerHTML = '<span class="pv-time"></span>';
     tl.appendChild(p);
     drag.preview = p;
   }
