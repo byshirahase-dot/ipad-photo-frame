@@ -46,13 +46,13 @@ export function renderPanel(el, ctx, key) {
   el.innerHTML = `<div class="bubble ${ov ? 'alert' : ''}">${ov || message(ctx, key)}</div>
     <div class="chick-stage" aria-label="ひよこ">${chickMarkup(ctx)}<div class="fx"></div></div>
     <div class="stage-name">${STAGE_NAMES[stage]}</div>
-    ${triviaCard(key)}
-    ${wordCard()}
     <div class="food-tray ${food ? '' : 'empty'}">
       <div class="food-label">ごはん <b>${food}</b>こ</div>
       <div class="foods">${Array.from({ length: shown }, (_, i) => `<button class="food" data-i="${i}" aria-label="ごはん">${SEED}</button>`).join('')}</div>
       ${food ? '<div class="food-hint">ひよこに ひっぱるか タップしてね</div>' : '<div class="food-hint">やることが おわると もらえるよ</div>'}
-    </div>`;
+    </div>
+    ${triviaCard(key)}
+    ${wordCard()}`;
 
   el.querySelectorAll('.food').forEach((f) => f.addEventListener('pointerdown', (e) => startFoodDrag(e, f, el, ctx, key)));
   el.querySelector('.eigo .say')?.addEventListener('click', () => {
