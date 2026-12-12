@@ -238,7 +238,7 @@ test('overlap: preview warns (.warn) but the drop is allowed; blocks sit side by
     const to = await dragTodoTo(page, '公文', 17 * 60, { release: false });
     const pv = page.locator('.preview');
     assert.ok(await pv.evaluate((e) => e.classList.contains('warn')));
-    assert.match(await pv.locator('.pv-ng').innerText(), /かさなるけど おけるよ/);
+    assert.equal(await pv.locator('.pv-ng').count(), 0, 'no extra message on the preview');
     await release_(page, to);
     const t = await tasks(page);
     assert.deepEqual(t.map((x) => [x.start, x.duration]), [[17 * 60, 30]]);
@@ -747,7 +747,7 @@ test('7-day run awards ribbon at the first milestone; collection shows and equip
 });
 
 // ---------- PWA files ----------
-test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js) with VERSION piyo-v3', async () => {
+test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v5', async () => {
   const html = await (await fetch(BASE_URL)).text();
   const href = /<link rel="manifest" href="([^"]+)"/.exec(html)?.[1];
   assert.ok(href, 'manifest link');
@@ -757,7 +757,7 @@ test('manifest link and sw.js are served; sw.js caches every js file (incl. triv
   const sw = await fetch(new URL('sw.js', BASE_URL));
   assert.equal(sw.status, 200);
   const swText = await sw.text();
-  assert.match(swText, /VERSION = 'piyo-v3'/);
+  assert.match(swText, /VERSION = 'piyo-v5'/);
   assert.ok(swText.includes('./js/trivia.js'));
   for (const f of readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js'))) {
     assert.ok(swText.includes(`./js/${f}`), `sw.js is missing js/${f}`);
@@ -846,5 +846,34 @@ test('v4: chick panel scrolls so the whole trivia card can be read (iPad mini la
     });
     assert.equal(r.style, 'auto');
     assert.ok(r.cardBottom <= r.boxBottom + 1, 'trivia card fully visible after scrolling');
+  } finally { await context.close(); }
+});
+
+test('v5: in the tray, todos not yet placed come first, then placed, then done', async () => {
+  const { context, page } = await newApp();
+  try {
+    assert.deepEqual(await page.locator('.todo .todo-name').allInnerTexts(), ['公文', '音読', 'ピアノ']);
+    await dragTodoTo(page, '公文', 16 * 60); // 公文 を おく → したへ
+    assert.deepEqual(await page.locator('.todo .todo-name').allInnerTexts(), ['音読', 'ピアノ', '公文']);
+    await dragTodoTo(page, '音読', 18 * 60, { dur: 10 });
+    await page.locator('.task:has-text("音読") .check').tap(); // 音読 は できた → いちばん した
+    assert.deepEqual(await page.locator('.todo .todo-name').allInnerTexts(), ['ピアノ', '公文', '音読']);
+  } finally { await context.close(); }
+});
+
+test('v5: daily English card (英検3級) shows word, meaning, example and translation; same all day, changes next day', async () => {
+  const { context, page } = await newApp();
+  try {
+    const card = page.locator('.chick-panel .eigo');
+    assert.equal(await card.count(), 1);
+    const word = await card.locator('.eigo-word').innerText();
+    assert.match(word, /^[a-zA-Z' -]+$/);
+    assert.ok((await card.locator('.eigo-mean').innerText()).length > 0);
+    assert.match(await card.locator('.eigo-ex').innerText(), /[.!?]$/);
+    assert.ok((await card.locator('.eigo-tr').innerText()).length > 0);
+    await context.clock.setSystemTime(jst('2026-12-08T10:00:00'));
+    await page.reload();
+    await page.waitForFunction(() => window.__piyo && document.querySelector('.eigo-word'));
+    assert.notEqual(await page.locator('.eigo-word').innerText(), word);
   } finally { await context.close(); }
 });
