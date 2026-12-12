@@ -126,3 +126,4 @@
   - せってい：表に「分け方」列（分ける／交互ボタン→ダイアログで名前と分）。時間の設定に autoFrom・autoGap
 - 保存データ version 4。sw.js VERSION piyo-v7
 - テスト：unit 72件（tests/unit/auto.test.js 追加）・e2e 44件 合格
+- v6・v7 を main にマージして公開済み（e8fc0b0、Pagesビルド成功）
