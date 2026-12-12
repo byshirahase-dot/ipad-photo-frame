@@ -1,5 +1,5 @@
 // 設定画面（おうちのひと用）
-import { fmtTime, parseTime, uid, COLORS, normalizeState, validateBackup, defaultState, dateKey, partnerOf, setPair, unpair } from './logic.js';
+import { fmtTime, parseTime, uid, COLORS, normalizeState, validateBackup, defaultState, dateKey } from './logic.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const t5 = (m) => fmtTime(m).padStart(5, '0');
@@ -10,9 +10,6 @@ let selDay = 1;
 export function renderSettings(root, ctx) {
   const st = ctx.state;
   const s = st.settings;
-  const todoTps = st.templates.filter((t) => t.kind !== 'life');
-  const pairs = todoTps.filter((t) => partnerOf(st, t) && todoTps.indexOf(t) < todoTps.indexOf(partnerOf(st, t))).map((t) => [t, partnerOf(st, t)]);
-  const todoOpts = todoTps.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
   const w = st.weekly[selDay];
 
   root.innerHTML = `<section class="settings">
@@ -41,27 +38,20 @@ export function renderSettings(root, ctx) {
 
     <div class="card">
       <h2>やることテンプレート</h2>
-      <table class="tp-table"><thead><tr><th>色</th><th>名前</th><th>分</th><th>種類</th><th>並べ替え</th><th></th></tr></thead><tbody>
+      <table class="tp-table"><thead><tr><th>色</th><th>名前</th><th>分</th><th>種類</th><th>分け方</th><th>並べ替え</th><th></th></tr></thead><tbody>
         ${st.templates.map((t, i) => `<tr data-tp="${i}">
           <td><button class="swatch" data-color="${i}" style="background:${t.color}" aria-label="色を変える"></button></td>
           <td><input type="text" data-f="name" value="${esc(t.name)}"></td>
-          <td><input type="number" min="1" max="240" step="1" data-f="duration" value="${t.duration}" inputmode="numeric"></td>
+          <td><input type="number" min="5" max="240" step="5" data-f="duration" value="${t.duration}" inputmode="numeric"></td>
           <td><button class="btn mini kind-btn" data-kind="${i}">${t.kind === 'life' ? '生活' : '勉強'}</button></td>
+          <td class="nowrap">${t.kind === 'life' ? '' : `<button class="btn mini split-btn ${t.split ? 'on' : ''}" data-split="${i}">${t.split ? '分ける ✓' : '分けない'}</button>
+            <button class="btn mini cycle-btn ${t.cycle ? 'on' : ''}" data-cycle="${i}">${t.cycle ? `交互：${t.cycle.map((c) => `${esc(c.label)}${c.duration}`).join('／')}` : '交互なし'}</button>`}</td>
           <td class="nowrap"><button class="btn mini" data-up="${i}" ${i === 0 ? 'disabled' : ''}>▲</button><button class="btn mini" data-down="${i}" ${i === st.templates.length - 1 ? 'disabled' : ''}>▼</button></td>
           <td><button class="btn btn-danger mini" data-del-tp="${i}">削除</button></td></tr>`).join('')}
       </tbody></table>
       <button class="btn" id="add-tp">＋ テンプレートを追加</button>
+      <p class="note">「分ける」にすると「おまかせで ならべる」で2〜3回に分けて、あいだを空けて置きます（ピアノなど）。「交互」は2種類の回を交互に入れます（フォトンの しゅくだい回／せつめい回など）。</p>
       <p class="note">「勉強」は「やること」の候補になり、終わったらごはんがもらえます。「生活」（ごはん・お風呂・移動など）は時間に置くだけで、連続記録には数えません。</p>
-    </div>
-
-    <div class="card">
-      <h2>1日ごとに入れかわるもの</h2>
-      <p class="note">2つを組にしておくと、曜日の「やること」にどちらか1つを入れておくだけで、前の回と違うほうが自動で入ります。<br>例：フォトン しゅくだい ⇄ フォトン せつめい</p>
-      <ul class="pair-list">${pairs.map(([a, b]) => `<li><b>${esc(a.name)}</b> ⇄ <b>${esc(b.name)}</b> <button class="btn mini" data-unpair="${a.id}">組をやめる</button></li>`).join('') || '<li class="note">まだありません</li>'}</ul>
-      <div class="pair-add"><select id="pairA">${todoOpts}</select> ⇄ <select id="pairB">${todoOpts}</select> <button class="btn mini" id="add-pair">組にする</button></div>
-      <h3 class="sub-h">「おまかせで ならべる」で 2回に分けて置くもの</h3>
-      <div class="preset-chips">${st.templates.filter((t) => t.kind !== 'life').map((t) => `<button class="preset ${t.split ? 'on' : ''}" data-splitchip="${t.id}" style="--c:${t.color}">${esc(t.name)}</button>`).join('')}</div>
-      <p class="note">例：ピアノ 20分 → 10分を2回、あいだに ほかのことを はさんで置きます。</p>
     </div>
 
     <div class="card">
@@ -131,8 +121,8 @@ export function renderSettings(root, ctx) {
     tr.querySelectorAll('input').forEach((inp) => inp.addEventListener('change', () => {
       if (inp.dataset.f === 'name') tp.name = inp.value.trim() || tp.name;
       else {
-        const v = Math.round(Number(inp.value));
-        if (v >= 1) tp.duration = v;
+        const v = Math.round(Number(inp.value) / 5) * 5;
+        if (v >= 5) tp.duration = v;
         inp.value = tp.duration;
       }
       ctx.save();
@@ -155,17 +145,31 @@ export function renderSettings(root, ctx) {
     if (tp.kind === 'life') for (let d = 0; d < 7; d++) st.weekly[d].presets = (st.weekly[d].presets || []).filter((x) => x !== tp.id);
     rerender();
   }));
-  root.querySelectorAll('[data-unpair]').forEach((b) => b.addEventListener('click', () => { unpair(st, b.dataset.unpair); rerender(); }));
-  $('#add-pair').addEventListener('click', () => {
-    const a = $('#pairA').value, b = $('#pairB').value;
-    if (a === b) { ctx.toast('ちがう2つを えらんでください'); return; }
-    setPair(st, a, b);
-    rerender();
-  });
-  root.querySelectorAll('[data-splitchip]').forEach((b) => b.addEventListener('click', () => {
-    const tp = st.templates.find((t) => t.id === b.dataset.splitchip);
+  root.querySelectorAll('[data-split]').forEach((b) => b.addEventListener('click', () => {
+    const tp = st.templates[Number(b.dataset.split)];
     tp.split = !tp.split;
     rerender();
+  }));
+  root.querySelectorAll('[data-cycle]').forEach((b) => b.addEventListener('click', () => {
+    const tp = st.templates[Number(b.dataset.cycle)];
+    const c = tp.cycle || [{ label: 'しゅくだい', duration: tp.duration }, { label: 'せつめい', duration: tp.duration }];
+    const row = (x, n) => `<div class="form-row"><label>${n}回目の名前 <input type="text" name="l${n}" value="${esc(x.label)}" maxlength="10"></label>
+      <label>分 <input type="number" name="d${n}" min="5" max="240" step="5" value="${x.duration}" inputmode="numeric"></label></div>`;
+    ctx.modal({
+      html: `<h3 class="dlg-title">「${esc(tp.name)}」を交互にする</h3>
+        <p class="dlg-hint">やることに入れるたびに、前回と違うほうになります（例：しゅくだい回 → せつめい回 → しゅくだい回…）。</p>
+        ${row(c[0], 1)}${row(c[1], 2)}`,
+      buttons: [
+        { label: '交互にしない', cls: 'btn-danger', onClick: () => { delete tp.cycle; rerender(); } },
+        { label: 'やめる' },
+        { label: 'これにする', cls: 'btn-primary', onClick: (w) => {
+          const get = (n) => ({ label: w.querySelector(`[name=l${n}]`).value.trim() || `${n}回目`, duration: Math.max(5, Math.round(Number(w.querySelector(`[name=d${n}]`).value) / 5) * 5 || 30) });
+          tp.cycle = [get(1), get(2)];
+          tp.duration = tp.cycle[0].duration;
+          rerender();
+        } },
+      ],
+    });
   }));
   const swap = (i, j) => { const a = st.templates; [a[i], a[j]] = [a[j], a[i]]; rerender(); };
   root.querySelectorAll('[data-up]').forEach((b) => b.addEventListener('click', () => { const i = Number(b.dataset.up); swap(i, i - 1); }));
@@ -174,7 +178,6 @@ export function renderSettings(root, ctx) {
     const tp = st.templates[Number(b.dataset.delTp)];
     const ok = await ctx.modal({ html: `<p>「${esc(tp.name)}」を削除しますか？</p>`, buttons: [{ label: 'やめる', value: false }, { label: '削除', cls: 'btn-danger', value: true }] });
     if (ok === true) {
-      unpair(st, tp.id);
       st.templates.splice(st.templates.indexOf(tp), 1);
       for (let d = 0; d < 7; d++) st.weekly[d].presets = (st.weekly[d].presets || []).filter((x) => x !== tp.id);
       rerender();
