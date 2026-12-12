@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  defaultState, normalizeState, ensureDay, getDay, addTodo, placeBlock, addDayEvent, removeTodo, setDone, evaluateDays,
-  autoSchedule, autoStart, piecesOf, placeNext, nextCursor, setVariant, nextVariant, fmtTime, unplacedMin,
+  defaultState, normalizeState, ensureDay, getDay, addTodo, placeBlock, addDayEvent, setDone, evaluateDays,
+  autoSchedule, autoStart, piecesOf, placeNext, nextCursor, fmtTime, unplacedMin,
   undoneBlocks, clearUndone, restoreUndone,
 } from '../../js/logic.js';
 
@@ -11,56 +11,32 @@ const SAT = '2026-12-12';
 const tpl = (s, name) => s.templates.find((t) => t.name === name);
 const lines = (s, k) => getDay(s, k).tasks.slice().sort((a, b) => a.start - b.start).map((b) => `${b.name} ${fmtTime(b.start)}-${fmtTime(b.start + b.duration)}`);
 
-test('defaults: フォトン alternates しゅくだい45／せつめい60, ピアノ is split', () => {
+test('defaults: no alternation or split settings; 計算プリント 5分; フォトン is a plain item', () => {
   const s = defaultState();
-  assert.deepEqual(tpl(s, 'フォトン').cycle, [{ label: 'しゅくだい', duration: 45 }, { label: 'せつめい', duration: 60 }]);
-  assert.equal(tpl(s, 'ピアノ').split, true);
-  assert.equal(s.settings.autoFrom, 540);
+  assert.equal(s.templates.some((t) => t.cycle || t.split || t.pair), false);
+  assert.equal(tpl(s, '計算プリント').duration, 5);
+  assert.equal(tpl(s, 'フォトン').duration, 20);
 });
 
-test('migration v3 → v4 decorates フォトン and ピアノ, keeps other templates', () => {
-  const s = normalizeState({ version: 3, settings: {}, weekly: {}, templates: [
-    { id: 'a', name: 'フォトン', duration: 20, kind: 'todo' }, { id: 'b', name: 'ピアノ', duration: 30, kind: 'todo' }, { id: 'c', name: '公文', duration: 30, kind: 'todo' }] });
-  assert.equal(s.templates[0].duration, 45);
-  assert.ok(s.templates[0].cycle);
-  assert.equal(s.templates[1].split, true);
-  assert.equal(s.templates[2].split, undefined);
-  assert.equal(s.templates[2].cycle, undefined);
+test('migration v4 → v5 removes cycle/split/variant and sets 計算プリント to 5', () => {
+  const s = normalizeState({ version: 4, settings: {}, weekly: {}, templates: [
+    { id: 'a', name: 'フォトン', duration: 45, kind: 'todo', cycle: [{ label: 'x', duration: 45 }, { label: 'y', duration: 60 }] },
+    { id: 'b', name: 'ピアノ', duration: 20, kind: 'todo', split: true },
+    { id: 'c', name: '計算プリント', duration: 15, kind: 'todo' }],
+  days: { [MON]: { init: true, tasks: [], todos: [{ id: 'd', tplId: 'a', variant: 1, split: true, name: 'フォトン（せつめい）', total: 60 }] } } });
+  assert.deepEqual(s.templates.map((t) => [t.name, t.duration, 'cycle' in t, 'split' in t]), [['フォトン', 45, false, false], ['ピアノ', 20, false, false], ['計算プリント', 5, false, false]]);
+  const td = s.days[MON].todos[0];
+  assert.deepEqual(['variant' in td, 'split' in td, td.name, td.total], [false, false, 'フォトン（せつめい）', 60]);
 });
 
-test('フォトン alternates day by day; switching by hand; removed one does not count', () => {
-  const s = defaultState();
-  const ph = tpl(s, 'フォトン');
-  const a = addTodo(s, MON, ph);
-  assert.deepEqual([a.name, a.total, a.variant], ['フォトン（しゅくだい）', 45, 0]);
-  const b = addTodo(s, '2026-12-08', ph);
-  assert.deepEqual([b.name, b.total], ['フォトン（せつめい）', 60]);
-  // てで かえる
-  assert.equal(setVariant(s, '2026-12-08', b.id, 0), true);
-  assert.equal(getDay(s, '2026-12-08').todos[0].name, 'フォトン（しゅくだい）');
-  const c = addTodo(s, '2026-12-09', ph);
-  assert.equal(c.name, 'フォトン（せつめい）');
-  // けした回は かぞえない
-  removeTodo(s, '2026-12-09', c.id);
-  assert.equal(nextVariant(s, '2026-12-09', ph), 1);
-  // おいたあとは かえられない
-  placeBlock(s, MON, { todoId: a.id, name: a.name, color: a.color, start: 16 * 60, duration: 45 });
-  assert.equal(setVariant(s, MON, a.id, 1), false);
-});
-
-test('piecesOf: split todos → 2 pieces (3 if 45+), chunk wins, others stay whole', () => {
+test('piecesOf: under 20 whole, otherwise about 10〜20 minutes each; chunk wins', () => {
   const s = defaultState();
   const day = getDay(s, MON, true);
-  const piano = addTodo(s, MON, tpl(s, 'ピアノ'));
-  assert.deepEqual(piecesOf(day, piano), [10, 10]);
-  piano.total = 45;
-  assert.deepEqual(piecesOf(day, piano), [15, 15, 15]);
-  piano.total = 30; piano.chunk = 5;
-  assert.deepEqual(piecesOf(day, piano), [5, 5, 5, 5, 5, 5]);
-  const kumon = addTodo(s, MON, tpl(s, '公文'));
-  assert.deepEqual(piecesOf(day, kumon), [30]);
-  const small = addTodo(s, MON, { ...tpl(s, 'ピアノ'), duration: 15 });
-  assert.deepEqual(piecesOf(day, small), [15], 'short ones are not split');
+  const t = addTodo(s, MON, tpl(s, '音読'));
+  const cases = [[10, [10]], [15, [15]], [20, [10, 10]], [25, [15, 10]], [30, [15, 15]], [40, [20, 20]], [45, [15, 15, 15]], [60, [20, 20, 20]]];
+  for (const [total, want] of cases) { t.total = total; assert.deepEqual(piecesOf(day, t), want, `${total}`); }
+  t.total = 30; t.chunk = 10;
+  assert.deepEqual(piecesOf(day, t), [10, 10, 10]);
 });
 
 test('autoStart: school day = after school; holiday = autoFrom; today = not before now', () => {
@@ -72,24 +48,25 @@ test('autoStart: school day = after school; holiday = autoFrom; today = not befo
   assert.equal(autoStart(s, MON), 9 * 60, 'no school that day');
 });
 
-test('autoSchedule on Monday: fills free time after school, ピアノ split apart, 忍者 and meals avoided, 5 min breaks', () => {
+test('autoSchedule on Monday: list order, first pieces then second pieces, gaps filled, 忍者 and meals avoided', () => {
   const s = defaultState();
   ensureDay(s, MON); // 公文 30・音読 10・ピアノ 20
-  placeBlock(s, MON, { name: 'おやつ', color: '#fff', start: 15 * 60 + 40, duration: 15 }); // せいかつ
+  addTodo(s, MON, { name: 'フォトン しゅくだい', duration: 45, color: '#ccc' });
+  placeBlock(s, MON, { name: 'ばんごはん', color: '#fff', start: 18 * 60, duration: 45 });
   const r = autoSchedule(s, MON);
   assert.equal(r.left.length, 0);
-  const day = getDay(s, MON);
-  const blocks = day.tasks.filter((t) => t.todoId).sort((a, b) => a.start - b.start);
-  // どれも 重ならない・下校後・締めより前
-  for (const b of blocks) assert.ok(b.start >= 15 * 60 && b.start + b.duration <= s.settings.closeTime);
-  for (let i = 1; i < blocks.length; i++) assert.ok(blocks[i].start >= blocks[i - 1].start + blocks[i - 1].duration);
-  const piano = blocks.filter((b) => b.name === 'ピアノ');
-  assert.equal(piano.length, 2);
-  const idx = piano.map((p) => blocks.indexOf(p));
-  assert.ok(idx[1] - idx[0] >= 2, 'something in between the ピアノ pieces');
-  assert.ok(!blocks.some((b) => b.start < 17 * 60 + 30 && b.start + b.duration > 16 * 60 + 30), 'not during 忍者ナイン');
-  assert.ok(!blocks.some((b) => b.start < 15 * 60 + 55 && b.start + b.duration > 15 * 60 + 40), 'not during おやつ');
-  assert.ok(day.todos.every((t) => unplacedMin(day, t) === 0));
+  assert.deepEqual(lines(s, MON), [
+    '公文 15:00-15:15', '音読 15:20-15:30', 'ピアノ 15:35-15:45', 'フォトン しゅくだい 15:50-16:05', '公文 16:10-16:25',
+    'ピアノ 17:30-17:40', 'フォトン しゅくだい 17:45-18:00', 'ばんごはん 18:00-18:45', 'フォトン しゅくだい 18:45-19:00',
+  ]);
+});
+
+test('autoSchedule cuts a piece to fit a short gap and puts the rest after the obstacle', () => {
+  const s = defaultState();
+  addTodo(s, SAT, { name: 'フォトン', duration: 15, color: '#ccc' });
+  addDayEvent(s, SAT, { name: 'おでかけ', start: 9 * 60 + 10, end: 12 * 60 });
+  autoSchedule(s, SAT);
+  assert.deepEqual(lines(s, SAT), ['フォトン 9:00-9:10', 'フォトン 12:00-12:05']);
 });
 
 test('autoSchedule keeps already-placed blocks and only places the rest', () => {
@@ -98,29 +75,28 @@ test('autoSchedule keeps already-placed blocks and only places the rest', () => 
   const kumon = getDay(s, MON).todos[0];
   placeBlock(s, MON, { todoId: kumon.id, name: kumon.name, color: kumon.color, start: 19 * 60, duration: 30 });
   const r = autoSchedule(s, MON);
-  assert.equal(r.placed.length, 3, '音読 + 2 ピアノ');
+  assert.equal(r.placed.length, 3, '音読 + ピアノ 10+10');
   assert.equal(getDay(s, MON).tasks.find((t) => t.todoId === kumon.id).start, 19 * 60);
 });
 
-test('autoSchedule: what does not fit before the close time stays in the tray', () => {
+test('autoSchedule: only when there is truly no time before the close time does something stay in the tray', () => {
   const s = defaultState();
-  const k = SAT;
-  addDayEvent(s, k, { name: 'おでかけ', start: 9 * 60, end: 19 * 60 + 30 });
-  addTodo(s, k, tpl(s, '公文'));
-  addTodo(s, k, { ...tpl(s, 'フォトン') }, { variant: 1, name: 'フォトン（せつめい）', total: 60 });
-  const r = autoSchedule(s, k);
-  assert.deepEqual(lines(s, k), ['公文 19:30-20:00']);
-  assert.equal(r.left.length, 1);
+  addDayEvent(s, SAT, { name: 'おでかけ', start: 9 * 60, end: 20 * 60 });
+  addTodo(s, SAT, tpl(s, '公文'));
+  addTodo(s, SAT, { name: 'フォトン', duration: 60, color: '#ccc' });
+  const r = autoSchedule(s, SAT);
+  assert.deepEqual(lines(s, SAT), ['公文 20:00-20:15', 'フォトン 20:20-20:30']);
+  assert.equal(r.left.length, 2, '公文 15 and フォトン 50 are left');
 });
 
 test('autoSchedule on today starts from now', () => {
   const s = defaultState();
-  addTodo(s, SAT, tpl(s, '公文'));
+  addTodo(s, SAT, tpl(s, '音読'));
   autoSchedule(s, SAT, 13 * 60 + 12);
-  assert.deepEqual(lines(s, SAT), ['公文 13:15-13:45']);
+  assert.deepEqual(lines(s, SAT), ['音読 13:15-13:25']);
 });
 
-test('order mode helpers: placeNext + nextCursor place one after another with a break', () => {
+test('order mode helpers: placeNext + nextCursor place one after another with a break, and fit gaps', () => {
   const s = defaultState();
   const a = addTodo(s, SAT, tpl(s, '音読'));
   const b = addTodo(s, SAT, tpl(s, '公文'));
@@ -128,18 +104,11 @@ test('order mode helpers: placeNext + nextCursor place one after another with a 
   const x = placeNext(s, SAT, b, 30, cur);
   cur = nextCursor(s, x);
   const y = placeNext(s, SAT, a, 10, cur);
-  assert.deepEqual([x.start, y.start], [540, 575]);
-  s.settings.closeTime = 590;
-  assert.equal(placeNext(s, SAT, a, 30, nextCursor(s, y)), null, 'no room before the close time');
-});
-
-test('carry-over keeps the フォトン kind, so the next one alternates correctly', () => {
-  const s = defaultState();
-  s.streak.lastEvaluated = '2026-12-06';
-  const ph = addTodo(s, MON, tpl(s, 'フォトン'));
-  evaluateDays(s, new Date('2026-12-07T21:00:00+09:00'), []);
-  const carried = getDay(s, '2026-12-08').todos.find((t) => t.carriedFrom);
-  assert.deepEqual([carried.name, carried.variant, carried.tplId], [ph.name, 0, ph.tplId]);
+  assert.deepEqual([x.start, x.duration, y.start], [540, 30, 575]);
+  s.settings.closeTime = 595;
+  assert.equal(placeNext(s, SAT, a, 30, nextCursor(s, y)), null, 'less than 10 minutes left');
+  s.settings.closeTime = 600;
+  assert.equal(placeNext(s, SAT, b, 30, nextCursor(s, y)).duration, 10, 'only what fits');
 });
 
 test('ならべなおす: clearUndone keeps done blocks and life items, restoreUndone puts everything back', () => {
@@ -148,16 +117,24 @@ test('ならべなおす: clearUndone keeps done blocks and life items, restoreU
   placeBlock(s, MON, { name: 'おやつ', color: '#fff', start: 15 * 60, duration: 15 });
   autoSchedule(s, MON);
   const day = getDay(s, MON);
-  const kumon = day.tasks.find((t) => t.name === '公文');
-  setDone(s, MON, kumon.id, true);
+  const kumon = day.tasks.filter((t) => t.name === '公文');
+  kumon.forEach((b) => setDone(s, MON, b.id, true));
   const before = JSON.stringify(day.tasks.slice().sort((a, b) => a.start - b.start));
   const saved = clearUndone(s, MON);
   assert.equal(saved.length, 3, '音読 + ピアノ×2');
-  assert.deepEqual(day.tasks.map((t) => t.name).sort(), ['おやつ', '公文']);
+  assert.deepEqual(day.tasks.map((t) => t.name).sort(), ['おやつ', '公文', '公文']);
   assert.equal(undoneBlocks(day).length, 0);
-  // ならべなおしてから もとに もどす
   autoSchedule(s, MON, 18 * 60);
   restoreUndone(s, MON, saved);
   assert.equal(JSON.stringify(day.tasks.slice().sort((a, b) => a.start - b.start)), before);
   assert.equal(s.chick.food, 1, 'food for 公文 is untouched');
+});
+
+test('carry-over keeps tplId', () => {
+  const s = defaultState();
+  s.streak.lastEvaluated = '2026-12-06';
+  const ph = addTodo(s, MON, tpl(s, 'フォトン'));
+  evaluateDays(s, new Date('2026-12-07T21:00:00+09:00'), []);
+  const carried = getDay(s, '2026-12-08').todos.find((t) => t.carriedFrom);
+  assert.deepEqual([carried.name, carried.tplId], [ph.name, ph.tplId]);
 });
