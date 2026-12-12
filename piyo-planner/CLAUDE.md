@@ -135,3 +135,4 @@
 - restoreUndone(state,k,saved)：autoDialog／orderDialog の「もとに もどす」で ならべなおす まえに もどす
 - sw.js VERSION piyo-v8
 - テスト：unit 73件・e2e 45件 合格
+- v8 を main にマージして公開済み（c51c6a0、Pagesビルド成功）
