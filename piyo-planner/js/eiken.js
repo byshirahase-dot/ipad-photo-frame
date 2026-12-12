@@ -262,9 +262,10 @@ if (gcd(29, WORDS.length) !== 1) {
 const EPOCH = Date.UTC(2026, 0, 1);
 
 /** 日付キー 'YYYY-MM-DD' からその日の1つ（同じ日は同じ、毎日ちがう） */
-export function wordFor(dateKey) {
+/** その日の たんご。shift を ふやすと「つぎの たんご」（あしたの たんごと おなじ ならび） */
+export function wordFor(dateKey, shift = 0) {
   const [y, m, d] = String(dateKey).split('-').map(Number);
-  const n = Math.round((Date.UTC(y, m - 1, d) - EPOCH) / 86400000);
+  const n = Math.round((Date.UTC(y, m - 1, d) - EPOCH) / 86400000) + shift;
   const len = WORDS.length;
   return WORDS[(((n * 29) % len) + len) % len];
 }

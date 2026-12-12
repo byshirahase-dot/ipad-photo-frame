@@ -150,3 +150,16 @@
 - 保存データ version 5。sw.js VERSION piyo-v9
 - テスト：unit 73件・e2e 43件 合格（きまった分け方を やめた版）
 - この版（v9）を main にマージして公開済み（7b6da9a、Pagesビルド成功）
+
+## v10 変更（ユーザー要望：平日は朝6:40から並べる／ごほうびの ミニゲーム／えいごカードは タップで つぎの たんご）
+- autoStart：へいじつ（月〜金）は settings.autoFromWeekday=6:40、どにちは autoFrom=9:00（きょうは いま以降）。がっこうは canPlace で さける
+  → 朝 6:40〜8:00 に はいるぶん、のこりは 下校後。せっていの「時間の設定」で 2つとも かえられる
+- ゲーム（#games タブ、js/games.js＋js/quiz.js）
+  - 遊べる条件 gameUnlocked：settings.gameRule 'done'（初期値：きょうの やることが ぜんぶ おわったら／やることが ない日は OK）か 'always'。せっていの「ゲーム」カードで きりかえ
+  - えいご → いみ／いみ → えいご（eiken.js の WORDS から 10もん・4たく。いみが かさなる ものは まちがいに しない）。🔊よみあげ、せいかいで よみあげ
+  - わりざん（九九の ぎゃく a×b ÷ a、a=2〜9、こたえ 1〜9、10もん・おなじ もんだい なし）。1〜9 の ボタンで こたえる。じかんも はかる
+  - けっか：state.games[kind] = {plays, best, bestMs}（bestMs は ぜんもん せいかいの ときの はやさ）。しんきろく表示
+  - ボタンに data-ok="1"（テスト用に せいかいを しめす）
+- えいごカード：カードを タップで つぎの たんご（ctx.ui.wordShift。wordFor(dateKey, shift)）、🔊は よみあげだけ
+- sw.js VERSION piyo-v10（quiz.js・games.js を追加）
+- テスト：unit 79件（tests/unit/quiz.test.js 追加）・e2e 46件 合格

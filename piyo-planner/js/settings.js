@@ -58,10 +58,20 @@ export function renderSettings(root, ctx) {
         <label>タイムラインの表示 開始 <input type="time" id="viewStart" value="${t5(s.viewStart)}"></label>
         <label>タイムラインの表示 終了 <input type="time" id="viewEnd" value="${t5(s.viewEnd)}"></label>
         <label>学校の始まり <input type="time" id="schoolStart" value="${t5(s.schoolStart)}"></label>
-        <label>おやすみの日に「おまかせ」で並べ始める時刻 <input type="time" id="autoFrom" value="${t5(s.autoFrom ?? 540)}"></label>
+        <label>平日（月〜金）に「おまかせ」で並べ始める時刻 <input type="time" id="autoFromWeekday" value="${t5(s.autoFromWeekday ?? 400)}"></label>
+        <label>土日に「おまかせ」で並べ始める時刻 <input type="time" id="autoFrom" value="${t5(s.autoFrom ?? 540)}"></label>
         <label>「おまかせ」のあいだの休み（分） <input type="number" id="autoGap" min="0" max="30" step="5" value="${s.autoGap ?? 5}" inputmode="numeric"></label>
       </div>
       <p class="note">締めの時刻に、終わっていないやることが残っていると連続記録が0に戻ります（やることを置かなかった日は数えません）。</p>
+    </div>
+
+    <div class="card">
+      <h2>ゲーム</h2>
+      <div class="seg game-rule">
+        <button class="seg-btn ${s.gameRule !== 'always' ? 'on' : ''}" data-rule="done">やることが全部おわったら遊べる</button>
+        <button class="seg-btn ${s.gameRule === 'always' ? 'on' : ''}" data-rule="always">いつでも遊べる</button>
+      </div>
+      <p class="note">「ゲーム」のタブで、英検3級の たんごゲームと、わりざん（九九の逆）ゲームが遊べます。やることがない日は いつでも遊べます。</p>
     </div>
 
     <div class="card">
@@ -159,7 +169,7 @@ export function renderSettings(root, ctx) {
     rerender();
   });
 
-  for (const id of ['closeTime', 'viewStart', 'viewEnd', 'schoolStart', 'autoFrom']) {
+  for (const id of ['closeTime', 'viewStart', 'viewEnd', 'schoolStart', 'autoFrom', 'autoFromWeekday']) {
     $(`#${id}`).addEventListener('change', (e) => {
       const v = parseTime(e.target.value);
       if (v == null) return;
@@ -169,6 +179,7 @@ export function renderSettings(root, ctx) {
       ctx.save();
     });
   }
+  root.querySelectorAll('[data-rule]').forEach((b) => b.addEventListener('click', () => { s.gameRule = b.dataset.rule; rerender(); }));
   $('#autoGap').addEventListener('change', (e) => {
     const v = Math.min(30, Math.max(0, Math.round(Number(e.target.value) / 5) * 5 || 0));
     s.autoGap = v; e.target.value = v;

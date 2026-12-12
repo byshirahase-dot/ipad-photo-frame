@@ -5,11 +5,12 @@ import { ITEMS } from './items.js';
 import { renderPlan } from './plan.js';
 import { renderRoad } from './road.js';
 import { renderCollection } from './collection.js';
+import { renderGames } from './games.js';
 import { renderSettings } from './settings.js';
 import { showEvents } from './celebrate.js';
 
 const viewEl = document.getElementById('view');
-const routes = { plan: renderPlan, road: renderRoad, collection: renderCollection, settings: renderSettings };
+const routes = { plan: renderPlan, road: renderRoad, collection: renderCollection, games: renderGames, settings: renderSettings };
 
 let lastUp = { x: -999, y: -999, t: 0 };
 window.addEventListener('pointerup', (e) => { lastUp = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);

@@ -59,7 +59,7 @@ export function defaultState() {
     version: VERSION,
     settings: {
       viewStart: 6 * 60, viewEnd: 21 * 60, closeTime: 20 * 60 + 30, schoolStart: 8 * 60,
-      autoFrom: 9 * 60, autoGap: 5,
+      autoFrom: 9 * 60, autoFromWeekday: 6 * 60 + 40, autoGap: 5, gameRule: 'done',
       milestones: [7, 14, 30, 60, 100], milestoneEvery: 100,
     },
     weekly,
@@ -462,11 +462,12 @@ export function evaluateDays(state, now, catalog = []) {
 }
 
 // ---------- おまかせで ならべる ----------
-/** ならべはじめる時刻：きょうは いま から／がっこうの日は げこう から／おやすみの日は autoFrom から */
+/** ならべはじめる時刻：へいじつ（月〜金）は autoFromWeekday（6:40）／どにちは autoFrom（9:00）。きょうは いま から。
+ *  がっこう などの きまった よていは canPlace で さける */
 export function autoStart(state, k, nowMin = null) {
   const s = state.settings;
-  const school = fixedForDay(state, k).find((f) => f.kind === 'school');
-  let t = school ? school.end : (s.autoFrom ?? 9 * 60);
+  const w = weekday(k);
+  let t = w >= 1 && w <= 5 ? (s.autoFromWeekday ?? 6 * 60 + 40) : (s.autoFrom ?? 9 * 60);
   if (nowMin != null) t = Math.max(t, Math.ceil(nowMin / SNAP) * SNAP);
   return Math.max(t, s.viewStart);
 }
