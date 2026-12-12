@@ -3,6 +3,7 @@ import { growthStage } from './chick.js';
 
 export const SNAP = 5;
 export const STORAGE_KEY = 'piyo-planner-v1';
+export const VERSION = 2;
 
 // ---------- 日付・時刻 ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -22,7 +23,7 @@ export function weekday(k) { return parseKey(k).getDay(); }
 export function minutesOfDay(d) { return d.getHours() * 60 + d.getMinutes(); }
 export function fmtTime(min) { return `${Math.floor(min / 60)}:${pad(min % 60)}`; }
 export function parseTime(s) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(s).trim());
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(s).trim());
   if (!m) return null;
   const v = Number(m[1]) * 60 + Number(m[2]);
   return v >= 0 && v <= 1440 ? v : null;
@@ -38,23 +39,32 @@ export function uid(prefix = 'x') {
 
 // ---------- 初期データ ----------
 export const COLORS = ['#FFB3BA', '#FFD9A8', '#FFF1A8', '#C8F0B0', '#A8E6CF', '#A8D8FF', '#C9C2FF', '#F3C4FB', '#FFCFE0', '#D7E3C0', '#BDE0FE', '#E2CFC4', '#FDE2A7'];
+export const LIFE_COLOR = '#FFFFFF';
 const TEMPLATE_NAMES = [
   ['公文', 30], ['フォトン', 20], ['計算プリント', 15], ['新聞スクラップ', 20], ['音読', 10], ['漢字ノート', 15],
   ['算ド', 15], ['漢ド', 15], ['英検アプリ', 15], ['漢字道場', 15], ['オンライン英会話', 25], ['ソロタッチ', 15], ['ピアノ', 20],
 ];
+// せいかつ（ごはん・おふろ など）：タイムラインに置くだけ。「おわった」や連続記録には数えない
+const LIFE_NAMES = [['おひるごはん', 45, '🍙'], ['ばんごはん', 45, '🍚'], ['おふろ', 30, '🛁'], ['いどう', 20, '🚶'], ['おやつ', 15, '🍪']];
 
 export function defaultState() {
   const weekly = {};
-  for (let w = 0; w < 7; w++) weekly[w] = { schoolEnd: w >= 1 && w <= 5 ? 15 * 60 : null, events: [] };
+  for (let w = 0; w < 7; w++) {
+    const school = w >= 1 && w <= 5;
+    weekly[w] = { schoolEnd: school ? 15 * 60 : null, events: [], presets: school ? ['tp1', 'tp5', 'tp13'] : [] };
+  }
   weekly[1].events.push({ id: 'ev-ninja', name: '忍者ナイン', start: 16 * 60 + 30, end: 17 * 60 + 30 });
   return {
-    version: 1,
+    version: VERSION,
     settings: {
       viewStart: 9 * 60, viewEnd: 21 * 60, closeTime: 20 * 60 + 30, schoolStart: 8 * 60,
       milestones: [7, 14, 30, 60, 100], milestoneEvery: 100,
     },
     weekly,
-    templates: TEMPLATE_NAMES.map(([name, duration], i) => ({ id: `tp${i + 1}`, name, duration, color: COLORS[i % COLORS.length] })),
+    templates: [
+      ...TEMPLATE_NAMES.map(([name, duration], i) => ({ id: `tp${i + 1}`, name, duration, color: COLORS[i % COLORS.length], kind: 'todo' })),
+      ...LIFE_NAMES.map(([name, duration, icon], i) => ({ id: `lf${i + 1}`, name, duration, color: LIFE_COLOR, icon, kind: 'life' })),
+    ],
     days: {},
     chick: { food: 0, fedCount: 0, crying: false },
     streak: { count: 0, best: 0, lastEvaluated: null },
@@ -64,14 +74,14 @@ export function defaultState() {
   };
 }
 
-/** 読み込んだデータを最新の形にそろえる（足りない項目は初期値で埋める） */
+/** 読み込んだデータを最新の形にそろえる（足りない項目は初期値で埋める・古い形式を変換する） */
 export function normalizeState(raw) {
   const d = defaultState();
   if (!raw || typeof raw !== 'object') return d;
   const s = { ...d, ...raw };
   s.settings = { ...d.settings, ...(raw.settings || {}) };
   s.weekly = { ...d.weekly, ...(raw.weekly || {}) };
-  for (let w = 0; w < 7; w++) s.weekly[w] = { schoolEnd: null, events: [], ...s.weekly[w] };
+  for (let w = 0; w < 7; w++) s.weekly[w] = { schoolEnd: null, events: [], presets: [], ...s.weekly[w] };
   s.templates = Array.isArray(raw.templates) ? raw.templates : d.templates;
   s.days = raw.days && typeof raw.days === 'object' ? raw.days : {};
   s.chick = { ...d.chick, ...(raw.chick || {}) };
@@ -79,19 +89,114 @@ export function normalizeState(raw) {
   s.items = Array.isArray(raw.items) ? raw.items : [];
   s.equipped = { ...d.equipped, ...(raw.equipped || {}) };
   s.equipped.room = { ...(s.equipped.room || {}) };
+  if ((raw.version || 1) < 2) migrateV1(s, d);
+  s.version = VERSION;
   return s;
 }
 
+/** v1 → v2：テンプレートに種類をつけ、せいかつを追加。置いたやることを「きょうやること」に変換 */
+function migrateV1(s, d) {
+  for (const t of s.templates) t.kind ||= 'todo';
+  for (const t of d.templates) if (t.kind === 'life' && !s.templates.some((x) => x.id === t.id)) s.templates.push(t);
+  for (let w = 0; w < 7; w++) s.weekly[w].presets = [];
+  for (const day of Object.values(s.days)) {
+    day.todos ||= [];
+    day.init = true;
+    for (const t of day.tasks || []) {
+      if (t.todoId || t.kind === 'life') continue;
+      const todo = { id: uid('d'), name: t.name, color: t.color, total: t.duration, rewarded: !!t.rewarded, kind: 'todo' };
+      day.todos.push(todo);
+      t.todoId = todo.id;
+      t.kind = 'todo';
+      delete t.rewarded;
+    }
+  }
+}
+
 export function validateBackup(obj) {
-  return !!(obj && typeof obj === 'object' && obj.version === 1 && Array.isArray(obj.templates) && obj.settings && obj.weekly);
+  return !!(obj && typeof obj === 'object' && obj.version >= 1 && Array.isArray(obj.templates) && obj.settings && obj.weekly);
 }
 
 // ---------- 1日の予定 ----------
+const emptyDay = () => ({ init: false, overrides: {}, todos: [], tasks: [], extras: [] });
 export function getDay(state, k, create = false) {
   let day = state.days[k];
-  if (!day && create) day = state.days[k] = { overrides: {}, tasks: [], extras: [] };
-  if (day) { day.overrides ||= {}; day.tasks ||= []; day.extras ||= []; }
-  return day || { overrides: {}, tasks: [], extras: [] };
+  if (!day && create) day = state.days[k] = emptyDay();
+  if (day) { day.overrides ||= {}; day.tasks ||= []; day.extras ||= []; day.todos ||= []; }
+  return day || emptyDay();
+}
+
+/** その日を初めて開いたとき、曜日の「きょうやること」をいれる */
+export function ensureDay(state, k) {
+  const day = getDay(state, k, true);
+  if (day.init) return day;
+  day.init = true;
+  if (isLocked(state, k)) return day;
+  for (const id of state.weekly[weekday(k)]?.presets || []) {
+    const tp = state.templates.find((t) => t.id === id && t.kind !== 'life');
+    if (tp) addTodo(state, k, tp, { preset: true });
+  }
+  return day;
+}
+
+export function addTodo(state, k, tpl, extra = {}) {
+  const todo = { id: uid('d'), name: tpl.name, color: tpl.color, total: tpl.duration, rewarded: false, kind: 'todo', ...extra };
+  getDay(state, k, true).todos.push(todo);
+  return todo;
+}
+
+export function removeTodo(state, k, todoId) {
+  const day = getDay(state, k, true);
+  const todo = day.todos.find((t) => t.id === todoId);
+  if (todo?.rewarded && state.chick.food > 0) state.chick.food -= 1;
+  day.todos = day.todos.filter((t) => t.id !== todoId);
+  day.tasks = day.tasks.filter((t) => t.todoId !== todoId);
+}
+
+export const blocksOf = (day, todoId) => day.tasks.filter((t) => t.todoId === todoId);
+export const placedMin = (day, todo) => blocksOf(day, todo.id).reduce((a, t) => a + t.duration, 0);
+export const doneMin = (day, todo) => blocksOf(day, todo.id).filter((t) => t.done).reduce((a, t) => a + t.duration, 0);
+export const unplacedMin = (day, todo) => Math.max(0, todo.total - placedMin(day, todo));
+export const isTodoComplete = (day, todo) => doneMin(day, todo) >= todo.total && todo.total > 0;
+
+/** やることの状態をそろえる：のばしたら合計も増やす／ぜんぶ終わったらごはん1つ */
+export function syncTodo(state, k, todoId) {
+  const day = getDay(state, k);
+  const todo = day.todos.find((t) => t.id === todoId);
+  if (!todo) return 0;
+  const placed = placedMin(day, todo);
+  if (placed > todo.total) todo.total = placed;
+  const complete = isTodoComplete(day, todo);
+  if (complete && !todo.rewarded) { todo.rewarded = true; state.chick.food += 1; return 1; }
+  if (!complete && todo.rewarded && state.chick.food > 0) { todo.rewarded = false; state.chick.food -= 1; return -1; }
+  return 0;
+}
+
+/** タイムラインにブロックを置く（todoId があれば「やること」、なければ「せいかつ」） */
+export function placeBlock(state, k, { todoId = null, name, color, icon, start, duration }) {
+  const day = getDay(state, k, true);
+  const block = { id: uid('t'), todoId, kind: todoId ? 'todo' : 'life', name, color, start, duration, done: false };
+  if (icon) block.icon = icon;
+  day.tasks.push(block);
+  if (todoId) syncTodo(state, k, todoId);
+  return block;
+}
+
+export function removeBlock(state, k, blockId) {
+  const day = getDay(state, k, true);
+  const b = day.tasks.find((t) => t.id === blockId);
+  day.tasks = day.tasks.filter((t) => t.id !== blockId);
+  if (b?.todoId) syncTodo(state, k, b.todoId);
+  return b;
+}
+
+/** ブロックを はんぶんに：のこりは「きょうやること」にもどる */
+export function halveBlock(state, k, blockId) {
+  const b = getDay(state, k).tasks.find((t) => t.id === blockId);
+  if (!b || b.duration < 2 * SNAP) return false;
+  b.duration = Math.max(SNAP, snap(b.duration / 2));
+  if (b.todoId) syncTodo(state, k, b.todoId);
+  return true;
 }
 
 /** その日の決まった予定（曜日のデフォルト＋その日の上書き） */
@@ -115,7 +220,7 @@ export function fixedForDay(state, k, { includeRemoved = false } = {}) {
 
 const overlaps = (a0, a1, b0, b1) => a0 < b1 && b0 < a1;
 
-/** その時間に置けるか（ほかのやること・決まった予定と重ならないか） */
+/** その時間に置けるか（ほかのブロック・決まった予定と重ならないか） */
 export function canPlace(state, k, start, duration, ignoreTaskId = null) {
   const end = start + duration;
   if (duration < SNAP || start < 0 || end > 1440) return false;
@@ -127,7 +232,7 @@ export function canPlace(state, k, start, duration, ignoreTaskId = null) {
   return true;
 }
 
-/** 決まった予定を、その日だけ別の時間にできるか（やることと重ならないか） */
+/** 決まった予定を、その日だけ別の時間にできるか（ブロックと重ならないか） */
 export function canMoveFixed(state, k, fixedId, start, end) {
   if (!(end > start) || start < 0 || end > 1440) return false;
   for (const t of getDay(state, k).tasks) if (overlaps(start, end, t.start, t.start + t.duration)) return false;
@@ -139,7 +244,7 @@ export function isLocked(state, k) {
   return !!state.streak.lastEvaluated && k <= state.streak.lastEvaluated;
 }
 
-/** 置ける最初のすき間（あたらしいやることを自動で置くとき用） */
+/** 置ける最初のすき間 */
 export function firstFreeSlot(state, k, duration, from) {
   const s = state.settings;
   for (let t = snap(Math.max(from ?? s.viewStart, s.viewStart)); t + duration <= s.viewEnd; t += SNAP) {
@@ -149,13 +254,12 @@ export function firstFreeSlot(state, k, duration, from) {
 }
 
 // ---------- おわった・ごはん ----------
+/** ブロックの「おわった」を切りかえる。food はごはんの増減（やることが ぜんぶ終わったときに +1） */
 export function setDone(state, k, taskId, done) {
   const t = getDay(state, k).tasks.find((x) => x.id === taskId);
-  if (!t) return null;
+  if (!t || !t.todoId) return null;
   t.done = !!done;
-  let food = 0;
-  if (done && !t.rewarded) { t.rewarded = true; state.chick.food += 1; food = 1; }
-  else if (!done && t.rewarded && state.chick.food > 0) { t.rewarded = false; state.chick.food -= 1; food = -1; }
+  const food = syncTodo(state, k, t.todoId);
   return { task: t, food };
 }
 
@@ -192,8 +296,9 @@ export function prevMilestone(settings, n) {
 /**
  * 締め時刻を過ぎた日を、まだ判定していない日から順にまとめて判定する。
  * アプリを開かなかった日もここでさかのぼって判定される。
+ * 終わらなかった分（のこりの時間）は、次の日の「きょうやること」に送る。
  * @param {string[]} catalog アイテムIDの一覧（もらう順）
- * @returns {Array} events  {type:'advance'|'reset'|'milestone'|'empty', date, ...}
+ * @returns {Array} events  {type:'advance'|'reset'|'milestone', date, ...}
  */
 export function evaluateDays(state, now, catalog = []) {
   const events = [];
@@ -204,10 +309,10 @@ export function evaluateDays(state, now, catalog = []) {
   let guard = 0;
   while (k <= target && guard++ < 20000) {
     const day = state.days[k];
-    const tasks = day?.tasks || [];
-    if (tasks.length === 0) {
+    const todos = day?.todos || [];
+    if (todos.length === 0) {
       if (day) day.result = 'empty';
-    } else if (tasks.every((t) => t.done)) {
+    } else if (todos.every((t) => isTodoComplete(day, t))) {
       day.result = 'complete';
       state.streak.count += 1;
       state.streak.best = Math.max(state.streak.best, state.streak.count);
@@ -224,7 +329,13 @@ export function evaluateDays(state, now, catalog = []) {
       const from = state.streak.count;
       state.streak.count = 0;
       state.chick.crying = true;
-      events.push({ type: 'reset', date: k, from, left: tasks.filter((t) => !t.done).length });
+      const left = todos.filter((t) => !isTodoComplete(day, t));
+      const next = addDays(k, 1);
+      for (const t of left) {
+        const rest = Math.max(SNAP, snap(t.total - doneMin(day, t)));
+        addTodo(state, next, { name: t.name, color: t.color, duration: rest }, { carriedFrom: t.carriedFrom || k });
+      }
+      events.push({ type: 'reset', date: k, from, left: left.length });
     }
     state.streak.lastEvaluated = k;
     k = addDays(k, 1);

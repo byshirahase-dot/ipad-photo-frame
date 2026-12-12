@@ -1,6 +1,7 @@
 // ひよこのパネル：ひよこ・ふきだし・ごはん
 import { chickSVG, growthStage, STAGE_NAMES } from './chick.js';
-import { getDay, feed, dateKey } from './logic.js';
+import { getDay, feed, dateKey, isTodoComplete } from './logic.js';
+import { triviaFor } from './trivia.js';
 
 const SEED = `<svg viewBox="0 0 40 40" class="seed-svg"><ellipse cx="20" cy="22" rx="11" ry="14" fill="#F6C66B" stroke="#C98A2E" stroke-width="2.5"/><path d="M15 16 Q20 12 25 16" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/></svg>`;
 
@@ -20,9 +21,9 @@ function message(ctx, key) {
   const isToday = key === dateKey(new Date());
   if (st.chick.crying) return st.chick.food > 0 ? 'えーん… ごはん ちょうだい' : 'えーん… えーん…';
   if (st.chick.food > 0) return 'ごはん ちょうだい！ ぴよ！';
-  if (!isToday) return day.tasks.length ? 'あしたも いっしょに がんばろうね' : 'あしたの よていを つくろう！';
-  if (day.tasks.length && day.tasks.every((t) => t.done)) return 'ぜんぶ おわったね！ すごい！';
-  if (day.tasks.length) return 'おわったら ○を おしてね';
+  if (!isToday) return day.todos.length ? 'あしたも いっしょに がんばろうね' : 'あしたの よていを つくろう！';
+  if (day.todos.length && day.todos.every((t) => isTodoComplete(day, t))) return 'ぜんぶ おわったね！ すごい！';
+  if (day.todos.length) return 'おわったら ○を おしてね';
   return 'きょうは なにを する？';
 }
 
@@ -34,6 +35,7 @@ export function renderPanel(el, ctx, key) {
   el.innerHTML = `<div class="bubble">${message(ctx, key)}</div>
     <div class="chick-stage" aria-label="ひよこ">${chickMarkup(ctx)}<div class="fx"></div></div>
     <div class="stage-name">${STAGE_NAMES[stage]}</div>
+    ${triviaCard(key)}
     <div class="food-tray ${food ? '' : 'empty'}">
       <div class="food-label">ごはん <b>${food}</b>こ</div>
       <div class="foods">${Array.from({ length: shown }, (_, i) => `<button class="food" data-i="${i}" aria-label="ごはん">${SEED}</button>`).join('')}</div>
@@ -41,6 +43,13 @@ export function renderPanel(el, ctx, key) {
     </div>`;
 
   el.querySelectorAll('.food').forEach((f) => f.addEventListener('pointerdown', (e) => startFoodDrag(e, f, el, ctx, key)));
+}
+
+function triviaCard(key) {
+  const t = triviaFor(dateKey(new Date()));
+  if (!t) return '';
+  return `<div class="trivia"><div class="trivia-kind">ぴよちゃんの ${t.kind}</div>
+    <div class="trivia-title">${t.title}</div><div class="trivia-text">${t.text}</div></div>`;
 }
 
 function startFoodDrag(e, foodEl, panel, ctx, key) {
