@@ -1,5 +1,5 @@
 // オフライン用：アプリの部品をすべてキャッシュしておく
-const VERSION = 'piyo-v7';
+const VERSION = 'piyo-v8';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/store.js', './js/logic.js', './js/chick.js', './js/items.js', './js/plan.js',

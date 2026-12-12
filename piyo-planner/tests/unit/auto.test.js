@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   defaultState, normalizeState, ensureDay, getDay, addTodo, placeBlock, addDayEvent, removeTodo, setDone, evaluateDays,
   autoSchedule, autoStart, piecesOf, placeNext, nextCursor, setVariant, nextVariant, fmtTime, unplacedMin,
+  undoneBlocks, clearUndone, restoreUndone,
 } from '../../js/logic.js';
 
 const MON = '2026-12-07';
@@ -139,4 +140,24 @@ test('carry-over keeps the フォトン kind, so the next one alternates correct
   evaluateDays(s, new Date('2026-12-07T21:00:00+09:00'), []);
   const carried = getDay(s, '2026-12-08').todos.find((t) => t.carriedFrom);
   assert.deepEqual([carried.name, carried.variant, carried.tplId], [ph.name, 0, ph.tplId]);
+});
+
+test('ならべなおす: clearUndone keeps done blocks and life items, restoreUndone puts everything back', () => {
+  const s = defaultState();
+  ensureDay(s, MON);
+  placeBlock(s, MON, { name: 'おやつ', color: '#fff', start: 15 * 60, duration: 15 });
+  autoSchedule(s, MON);
+  const day = getDay(s, MON);
+  const kumon = day.tasks.find((t) => t.name === '公文');
+  setDone(s, MON, kumon.id, true);
+  const before = JSON.stringify(day.tasks.slice().sort((a, b) => a.start - b.start));
+  const saved = clearUndone(s, MON);
+  assert.equal(saved.length, 3, '音読 + ピアノ×2');
+  assert.deepEqual(day.tasks.map((t) => t.name).sort(), ['おやつ', '公文']);
+  assert.equal(undoneBlocks(day).length, 0);
+  // ならべなおしてから もとに もどす
+  autoSchedule(s, MON, 18 * 60);
+  restoreUndone(s, MON, saved);
+  assert.equal(JSON.stringify(day.tasks.slice().sort((a, b) => a.start - b.start)), before);
+  assert.equal(s.chick.food, 1, 'food for 公文 is untouched');
 });

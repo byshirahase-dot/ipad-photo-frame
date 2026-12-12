@@ -543,3 +543,20 @@ export function autoSchedule(state, k, nowMin = null) {
   const left = day.todos.filter((t) => unplacedMin(day, t) > 0).map((t) => t.id);
   return { placed, left };
 }
+
+// ---------- ならべなおす ----------
+/** まだ おわっていない やることの ブロック（ならべなおす たいしょう） */
+export const undoneBlocks = (day) => day.tasks.filter((t) => t.todoId && !t.done);
+/** まだの ブロックを いったん はずす。もとに もどす ための コピーを かえす */
+export function clearUndone(state, k) {
+  const day = getDay(state, k);
+  const saved = undoneBlocks(day).map((b) => ({ ...b }));
+  day.tasks = day.tasks.filter((t) => !(t.todoId && !t.done));
+  return saved;
+}
+/** clearUndone の まえに もどす（あとから おいた まだの ブロックは はずす） */
+export function restoreUndone(state, k, saved) {
+  const day = getDay(state, k);
+  day.tasks = day.tasks.filter((t) => !(t.todoId && !t.done)).concat(saved.map((b) => ({ ...b })));
+  for (const id of new Set(saved.map((b) => b.todoId))) syncTodo(state, k, id);
+}

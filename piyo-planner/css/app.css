@@ -372,3 +372,7 @@ td { padding: 4px; }
 .pick small { font-size: 13px; font-weight: normal; }
 .pick:active { transform: scale(.96); }
 .modal .btn:disabled { opacity: .4; }
+.auto-btns.one { grid-template-columns: 1fr; }
+.redo-btn { background: #EFE8FB; border-color: #C3B3E6; color: #5A3F92; }
+.redo-modal .modal-buttons { flex-direction: column; align-items: stretch; max-width: 340px; margin-left: auto; margin-right: auto; }
+.redo-modal .modal-buttons .btn { min-height: 56px; font-size: 18px; }
