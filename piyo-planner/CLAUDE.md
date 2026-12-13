@@ -163,3 +163,4 @@
 - えいごカード：カードを タップで つぎの たんご（ctx.ui.wordShift。wordFor(dateKey, shift)）、🔊は よみあげだけ
 - sw.js VERSION piyo-v10（quiz.js・games.js を追加）
 - テスト：unit 79件（tests/unit/quiz.test.js 追加）・e2e 46件 合格
+- v10 を main にマージして公開済み（5c91946、Pagesビルド成功）
