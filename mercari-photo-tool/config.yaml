@@ -40,7 +40,7 @@ background:
   # 小さいほど柄が大きく写る
   crop_min: 0.6
   crop_max: 0.85
-  rotation_max_deg: 4   # ランダム回転の最大角度（度）
+  rotation_max_deg: 4   # 「背景を少し傾ける」をオンにしたときの最大角度（度）
   random_flip: true     # ランダムに左右反転して見た目を変える
 
 # 画面の初期値（画面上でいつでも変更できます）
@@ -53,6 +53,7 @@ defaults:
   background: ""
   # 背景の明るさの目安 0〜0.95（白いイブルが暗く写っていても明るくそろえる。0で元の写真のまま）
   background_brightness: 0.85
+  background_tilt: false     # 背景をランダムに少し傾ける（true でオン）
   shadow_strength: 0.5      # 接地影の濃さ 0〜1
   harmonize_strength: 0.5   # 背景を商品の明るさ・色味になじませる強さ 0〜1
   product_scale: 0.78       # 商品の大きさ（画面に占める割合）0.4〜0.95

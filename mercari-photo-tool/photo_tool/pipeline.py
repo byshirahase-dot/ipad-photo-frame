@@ -43,6 +43,7 @@ class Options:
     square_layout: bool = True
     background: str = WHITE_BACKGROUND
     background_brightness: float = 0.85
+    background_tilt: bool = False  # 背景をランダムに少し傾けて切り出す
     shadow_strength: float = 0.5
     harmonize_strength: float = 0.5
     product_scale: float = 0.78
@@ -88,7 +89,10 @@ def process(img: Image.Image, opts: Options, cfg: dict, rng: np.random.Generator
             else:
                 product = layout.fit_long_side(cut.rgba, size)
             bg_name = resolve_background(opts.background, bg_folder)
-            bg = background.make_background(bg_name, product.size, rng, cfg["background"], bg_folder)
+            bg_cfg = dict(cfg["background"])
+            if not opts.background_tilt:
+                bg_cfg["rotation_max_deg"] = 0
+            bg = background.make_background(bg_name, product.size, rng, bg_cfg, bg_folder)
             if bg_name != WHITE_BACKGROUND:
                 bg = background.normalize_brightness(bg, float(opts.background_brightness))
                 bg = background.harmonize(bg, enhance.scene_stats(work), float(opts.harmonize_strength))

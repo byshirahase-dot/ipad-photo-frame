@@ -173,3 +173,41 @@ def test_save_presets_keeps_comments(tmp_path):
     assert after["text"]["band_color"] == CFG["text"]["band_color"]  # 他の設定は変わらない
     text = cfg_file.read_text(encoding="utf-8")
     assert "# チェックボックスに並ぶ文字" in text and "メルカリ写真まとめて加工ツール 設定ファイル" in text
+
+
+def test_iphone_heic_orientation_is_upright(tmp_path):
+    # iPhone の HEIC と同じ形（センサーの向きの画素 + 回転指示 irot + EXIF の向き 6）でも、正しい向きで読み込む
+    pillow_heif = pytest.importorskip("pillow_heif")
+    raw = Image.new("RGB", (400, 300), (200, 200, 200))
+    raw.paste((255, 0, 0), (0, 0, 80, 60))  # 左上に赤い印
+    exif = raw.getexif()
+    exif[0x0112] = 6  # 「90度右に回して表示」
+    heif = pillow_heif.from_bytes("RGB", raw.size, raw.tobytes())
+    heif.info["exif"] = exif.tobytes()
+    src = tmp_path / "IMG_0001.HEIC"
+    heif.save(src, quality=90)
+    img = pipeline.load_image(src)
+    arr = np.asarray(img)
+    assert img.size == (300, 400)  # 縦長になる
+    assert arr[20, 280, 0] > 200 and arr[20, 280, 1] < 80  # 赤い印は右上
+
+
+def test_background_is_not_tilted_by_default(bg_folder):
+    # 「背景を少し傾ける」がオフなら、回転させずに切り出す
+    calls = []
+    original = background.make_background
+
+    def spy(name, size, rng, cfg, folder):
+        calls.append(cfg["rotation_max_deg"])
+        return original(name, size, rng, cfg, folder)
+
+    background.make_background, saved = spy, original
+    try:
+        img = product_photo(w=600, h=450)
+        pipeline.process(img, pipeline.Options(background="ibul.jpg", replace_background=True), CFG,
+                         np.random.default_rng(0), bg_folder)
+        pipeline.process(img, pipeline.Options(background="ibul.jpg", background_tilt=True), CFG,
+                         np.random.default_rng(0), bg_folder)
+    finally:
+        background.make_background = saved
+    assert calls == [0, CFG["background"]["rotation_max_deg"]]

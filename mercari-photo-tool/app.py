@@ -188,7 +188,7 @@ def qr_image(url: str):
 # ---------------------------------------------------------------- 処理
 # 画面の設定項目（この順番で関数に渡される）
 SETTING_NAMES = [
-    "replace_bg", "bg_name", "bg_brightness", "shadow", "harmonize", "enhance_on", "square_on", "scale",
+    "replace_bg", "bg_name", "bg_brightness", "bg_tilt", "shadow", "harmonize", "enhance_on", "square_on", "scale",
     "text_on", "presets", "free_text", "position", "target",
 ]
 
@@ -207,6 +207,7 @@ def options_for(index: int, settings: tuple) -> Options:
         square_layout=bool(s["square_on"]),
         background=s["bg_name"] or WHITE_BACKGROUND,
         background_brightness=float(s["bg_brightness"]),
+        background_tilt=bool(s["bg_tilt"]),
         shadow_strength=float(s["shadow"]),
         harmonize_strength=float(s["harmonize"]),
         product_scale=float(s["scale"]),
@@ -437,6 +438,8 @@ def build_ui(port: int | None = None) -> gr.Blocks:
                     bg_name = gr.Dropdown(label="背景", choices=background_choices(), value=default_background())
                     bg_brightness = gr.Slider(0, 0.95, value=d["background_brightness"], step=0.01,
                                               label="背景の明るさ（0で元の写真のまま）")
+                    bg_tilt = gr.Checkbox(label="背景をランダムに少し傾ける（毎回ちがう見た目にしたいとき）",
+                                          value=d["background_tilt"])
                     shadow = gr.Slider(0, 1, value=d["shadow_strength"], step=0.05, label="接地影の濃さ")
                     harmonize = gr.Slider(0, 1, value=d["harmonize_strength"], step=0.05,
                                           label="背景を商品の明るさ・色味になじませる強さ")
@@ -488,7 +491,7 @@ def build_ui(port: int | None = None) -> gr.Blocks:
                 share_btn = gr.Button("処理した写真をまとめて写真に保存", variant="primary", elem_id="share-btn")
                 save_list = gr.HTML()
 
-        settings = [replace_bg, bg_name, bg_brightness, shadow, harmonize, enhance_on, square_on, scale,
+        settings = [replace_bg, bg_name, bg_brightness, bg_tilt, shadow, harmonize, enhance_on, square_on, scale,
                     text_on, presets, free_text, position, target]
         assert len(settings) == len(SETTING_NAMES)
         run_btn.click(run_batch, [files, *settings],
