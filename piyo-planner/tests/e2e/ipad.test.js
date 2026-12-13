@@ -747,7 +747,7 @@ test('7-day run awards ribbon at the first milestone; collection shows and equip
 });
 
 // ---------- PWA files ----------
-test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v9', async () => {
+test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v10', async () => {
   const html = await (await fetch(BASE_URL)).text();
   const href = /<link rel="manifest" href="([^"]+)"/.exec(html)?.[1];
   assert.ok(href, 'manifest link');
@@ -757,7 +757,7 @@ test('manifest link and sw.js are served; sw.js caches every js file (incl. triv
   const sw = await fetch(new URL('sw.js', BASE_URL));
   assert.equal(sw.status, 200);
   const swText = await sw.text();
-  assert.match(swText, /VERSION = 'piyo-v9'/);
+  assert.match(swText, /VERSION = 'piyo-v10'/);
   assert.ok(swText.includes('./js/trivia.js'));
   for (const f of readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js'))) {
     assert.ok(swText.includes(`./js/${f}`), `sw.js is missing js/${f}`);
@@ -970,5 +970,79 @@ test('v8: after everything is placed, 🔄 ならべなおす → おまかせ r
     assert.deepEqual(d, [['ピアノ', 900, 20], ['公文', 925, 30]]);
     await page.locator('.modal .btn', { hasText: 'もとに もどす' }).tap();
     assert.deepEqual((await days(page)).tasks.map((t) => [t.name, t.start]).sort(), before);
+  } finally { await context.close(); }
+});
+
+test('v10: tapping the English card shows the next word; 🔊 does not change it', async () => {
+  const { context, page } = await newApp();
+  try {
+    const w0 = await page.locator('.eigo-word').innerText();
+    await page.locator('.eigo .say').tap().catch(() => {});
+    assert.equal(await page.locator('.eigo-word').innerText(), w0);
+    await page.locator('.eigo-mean').tap();
+    const w1 = await page.locator('.eigo-word').innerText();
+    assert.notEqual(w1, w0);
+    await page.locator('.eigo-word').tap();
+    assert.notEqual(await page.locator('.eigo-word').innerText(), w1);
+  } finally { await context.close(); }
+});
+
+/** いま でている もんだいに こたえる（right=true なら せいかい） */
+async function answerQ(page, right = true) {
+  const btn = right ? page.locator('.g-choice[data-ok="1"]') : page.locator('.g-choice:not([data-ok])').first();
+  await btn.tap();
+  await page.waitForTimeout(right ? 800 : 1600);
+}
+
+test('v10: ゲーム is locked until today\'s todos are done; then わりざん plays 10 questions and records the best', async () => {
+  const { context, page } = await newApp();
+  try {
+    await page.locator('.tab', { hasText: 'ゲーム' }).tap();
+    await page.locator('.game-lock').waitFor();
+    assert.match(await page.locator('.gl-left').innerText(), /3/);
+    // やることを ぜんぶ おわらせる
+    await page.evaluate(() => {
+      const P = window.__piyo;
+      const k = Object.keys(P.state.days).sort().pop();
+      for (const t of P.state.days[k].todos) {
+        P.state.days[k].tasks.push({ id: 'b' + t.id, todoId: t.id, kind: 'todo', name: t.name, color: t.color, start: 900, duration: t.total, done: true });
+      }
+      P.save(); P.render();
+    });
+    await page.locator('.game-card[data-game="waru"]').waitFor();
+    await page.locator('.game-card[data-game="waru"]').tap();
+    await page.locator('.g-math').waitFor();
+    assert.match(await page.locator('.g-math').innerText(), /^\d+ ÷ [2-9] = \?$/);
+    assert.equal(await page.locator('.g-pad .g-choice').count(), 9);
+    for (let i = 0; i < 9; i++) await answerQ(page, true);
+    await answerQ(page, false);
+    await page.locator('.gr-title').waitFor();
+    assert.match(await page.locator('.gr-title').innerText(), /9もん せいかい/);
+    const g = await page.evaluate(() => window.__piyo.state.games.waru);
+    assert.deepEqual([g.plays, g.best], [1, 9]);
+    await page.locator('.gr-menu').tap();
+    assert.match(await page.locator('.game-card[data-game="waru"]').innerText(), /さいこう 9\/10/);
+  } finally { await context.close(); }
+});
+
+test('v10: えいご game (both directions) with the "いつでも" rule; やめる goes back to the menu', async () => {
+  const { context, page } = await newApp();
+  try {
+    await page.locator('.tab-parent').tap();
+    await page.locator('[data-rule="always"]').tap();
+    assert.equal(await page.evaluate(() => window.__piyo.state.settings.gameRule), 'always');
+    await page.locator('.tab', { hasText: 'ゲーム' }).tap();
+    await page.locator('.game-card[data-game="eigo-en"]').tap();
+    await page.locator('.g-word').waitFor();
+    assert.equal(await page.locator('.g-choices .g-choice').count(), 4);
+    for (let i = 0; i < 10; i++) await answerQ(page, true);
+    await page.locator('.gr-title').waitFor();
+    assert.match(await page.locator('.gr-title').innerText(), /ぜんもん せいかい/);
+    await page.locator('.gr-menu').tap();
+    await page.locator('.game-card[data-game="eigo-ja"]').tap();
+    await page.locator('.g-mean').waitFor();
+    assert.equal(await page.locator('.g-choices .g-choice[lang="en"]').count(), 4);
+    await page.locator('.g-quit').tap();
+    await page.locator('.game-menu').waitFor();
   } finally { await context.close(); }
 });

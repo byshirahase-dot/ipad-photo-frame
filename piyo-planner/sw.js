@@ -1,9 +1,9 @@
 // オフライン用：アプリの部品をすべてキャッシュしておく
-const VERSION = 'piyo-v9';
+const VERSION = 'piyo-v10';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/store.js', './js/logic.js', './js/chick.js', './js/items.js', './js/plan.js',
-  './js/panel.js', './js/road.js', './js/celebrate.js', './js/collection.js', './js/settings.js', './js/trivia.js', './js/eiken.js',
+  './js/panel.js', './js/road.js', './js/celebrate.js', './js/collection.js', './js/settings.js', './js/trivia.js', './js/eiken.js', './js/quiz.js', './js/games.js',
   './icons/icon.svg', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
 ];
 self.addEventListener('install', (e) => {

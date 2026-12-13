@@ -52,27 +52,41 @@ export function renderPanel(el, ctx, key) {
       ${food ? '<div class="food-hint">ひよこに ひっぱるか タップしてね</div>' : '<div class="food-hint">やることが おわると もらえるよ</div>'}
     </div>
     ${triviaCard(key)}
-    ${wordCard()}`;
+    ${wordCard(ctx)}`;
 
   el.querySelectorAll('.food').forEach((f) => f.addEventListener('pointerdown', (e) => startFoodDrag(e, f, el, ctx, key)));
-  el.querySelector('.eigo .say')?.addEventListener('click', () => {
-    const w = wordFor(dateKey(new Date()));
+  bindWord(el, ctx);
+}
+
+/** えいごカード：🔊で よみあげ／カードを タップで つぎの たんご */
+function bindWord(el, ctx) {
+  const card = el.querySelector('.eigo');
+  if (!card) return;
+  card.querySelector('.say')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const w = wordFor(dateKey(new Date()), ctx.ui.wordShift || 0);
     speak(`${w.word}. ${w.example}`);
   });
-  el.querySelector('.eigo-ex')?.addEventListener('click', (e) => speak(e.currentTarget.textContent));
-  el.querySelector('.eigo-word')?.addEventListener('click', (e) => speak(e.currentTarget.textContent));
+  card.addEventListener('click', () => {
+    ctx.ui.wordShift = (ctx.ui.wordShift || 0) + 1;
+    const t = document.createElement('div');
+    t.innerHTML = wordCard(ctx);
+    card.replaceWith(t.firstElementChild);
+    bindWord(el, ctx);
+  });
 }
 
 const POS = { 'めいし': 'めいし（もの・ことの なまえ）', 'どうし': 'どうし（うごき）', 'けいようし': 'けいようし（ようす）', 'ふくし': 'ふくし' };
-function wordCard() {
-  const w = wordFor(dateKey(new Date()));
+function wordCard(ctx) {
+  const w = wordFor(dateKey(new Date()), ctx.ui.wordShift || 0);
   if (!w) return '';
   const say = 'speechSynthesis' in window ? '<button class="say" aria-label="よみあげる">🔊</button>' : '';
   return `<div class="eigo"><div class="eigo-kind">ぴよちゃんの えいご（英けん3きゅう）${say}</div>
     <div class="eigo-word" lang="en">${w.word}</div>
     <div class="eigo-mean">${w.meaning}<small>${POS[w.pos] || w.pos}</small></div>
     <div class="eigo-ex" lang="en">${w.example}</div>
-    <div class="eigo-tr">${w.translation}</div></div>`;
+    <div class="eigo-tr">${w.translation}</div>
+    <div class="eigo-next">タップで つぎの たんご ▶</div></div>`;
 }
 
 function speak(text) {

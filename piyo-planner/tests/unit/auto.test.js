@@ -39,21 +39,22 @@ test('piecesOf: whole remainder (no fixed split); chunk wins', () => {
   assert.deepEqual(piecesOf(day, t), [10, 10, 10]);
 });
 
-test('autoStart: school day = after school; holiday = autoFrom; today = not before now', () => {
+test('autoStart: weekdays from 6:40, weekends from 9:00, today not before now', () => {
   const s = defaultState();
-  assert.equal(autoStart(s, MON), 15 * 60);
+  assert.equal(autoStart(s, MON), 6 * 60 + 40);
   assert.equal(autoStart(s, SAT), 9 * 60);
   assert.equal(autoStart(s, SAT, 10 * 60 + 2), 10 * 60 + 5);
-  getDay(s, MON, true).overrides.school = { removed: true };
-  assert.equal(autoStart(s, MON), 9 * 60, 'no school that day');
+  assert.equal(autoStart(s, MON, 14 * 60), 14 * 60);
+  s.settings.autoFromWeekday = 7 * 60;
+  assert.equal(autoStart(s, MON), 7 * 60);
 });
 
-test('autoSchedule on Monday: list order, whole items, cut only to fit the gap before 忍者', () => {
+test('autoSchedule on Monday afternoon: list order, whole items, cut only to fit the gap before 忍者', () => {
   const s = defaultState();
   ensureDay(s, MON); // 公文 30・音読 10・ピアノ 20
   addTodo(s, MON, { name: 'フォトン しゅくだい', duration: 45, color: '#ccc' });
   placeBlock(s, MON, { name: 'ばんごはん', color: '#fff', start: 18 * 60, duration: 45 });
-  const r = autoSchedule(s, MON);
+  const r = autoSchedule(s, MON, 14 * 60 + 30);
   assert.equal(r.left.length, 0);
   assert.deepEqual(lines(s, MON), [
     '公文 15:00-15:30', '音読 15:35-15:45', 'ピアノ 15:50-16:10', 'フォトン しゅくだい 16:15-16:30',
@@ -137,4 +138,13 @@ test('carry-over keeps tplId', () => {
   evaluateDays(s, new Date('2026-12-07T21:00:00+09:00'), []);
   const carried = getDay(s, '2026-12-08').todos.find((t) => t.carriedFrom);
   assert.deepEqual([carried.name, carried.tplId], [ph.name, ph.tplId]);
+});
+
+test('autoSchedule on a weekday morning: from 6:40, before school, the rest after school', () => {
+  const s = defaultState();
+  ensureDay(s, MON);
+  addTodo(s, MON, { name: 'フォトン', duration: 45, color: '#ccc' });
+  placeBlock(s, MON, { name: 'あさごはん', color: '#fff', start: 7 * 60, duration: 20 });
+  autoSchedule(s, MON);
+  assert.deepEqual(lines(s, MON), ['公文 6:40-7:00', 'あさごはん 7:00-7:20', '公文 7:20-7:30', '音読 7:35-7:45', 'ピアノ 7:50-8:00', 'ピアノ 15:00-15:10', 'フォトン 15:15-16:00']);
 });
