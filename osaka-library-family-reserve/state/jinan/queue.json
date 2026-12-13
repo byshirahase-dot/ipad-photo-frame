@@ -1,13 +1,15 @@
 {
   "items": [
     {
-      "title": "たべられるしょくぶつ",
-      "author": "森谷憲 寺島龍一・絵",
+      "title": "ぼくのかえりみち",
+      "author": "ひがしちから",
+      "publisher": "BL出版",
       "from": "requeue:予約取消"
     },
     {
-      "title": "ぼくのかえりみち",
-      "author": "ひがしちから",
+      "title": "たべられるしょくぶつ",
+      "author": "森谷憲 寺島龍一・絵",
+      "publisher": "福音館書店",
       "from": "requeue:予約取消"
     },
     {
@@ -210,6 +212,60 @@
       "author": "柴田ケイコ",
       "publisher": "KADOKAWA",
       "from": "series:パンどろぼう"
+    },
+    {
+      "title": "どろんこハリー",
+      "author": "ジオン グレアム・絵",
+      "publisher": "福音館書店",
+      "from": "series:どろんこハリー"
+    },
+    {
+      "title": "ハリーのセーター",
+      "author": "ジオン グレアム・絵",
+      "publisher": "福音館書店",
+      "from": "series:どろんこハリー"
+    },
+    {
+      "title": "うみべのハリー",
+      "author": "ジオン グレアム・絵",
+      "publisher": "福音館書店",
+      "from": "series:どろんこハリー"
+    },
+    {
+      "title": "げんきなマドレーヌ",
+      "author": "ベーメルマンス 瀬田貞二・訳",
+      "publisher": "福音館書店",
+      "from": "series:マドレーヌ"
+    },
+    {
+      "title": "マドレーヌといぬ",
+      "author": "ベーメルマンス 瀬田貞二・訳",
+      "publisher": "福音館書店",
+      "from": "series:マドレーヌ"
+    },
+    {
+      "title": "マドレーヌといたずらっこ",
+      "author": "ベーメルマンス 瀬田貞二・訳",
+      "publisher": "福音館書店",
+      "from": "series:マドレーヌ"
+    },
+    {
+      "title": "マドレーヌとジプシー",
+      "author": "ベーメルマンス 瀬田貞二・訳",
+      "publisher": "福音館書店",
+      "from": "series:マドレーヌ"
+    },
+    {
+      "title": "マドレーヌのクリスマス",
+      "author": "ベーメルマンス 瀬田貞二・訳",
+      "publisher": "福音館書店",
+      "from": "series:マドレーヌ"
+    },
+    {
+      "title": "ロンドンのマドレーヌ",
+      "author": "ベーメルマンス 瀬田貞二・訳",
+      "publisher": "福音館書店",
+      "from": "series:マドレーヌ"
     }
   ]
 }

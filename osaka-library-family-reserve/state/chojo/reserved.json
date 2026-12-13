@@ -698,6 +698,38 @@
       "note": "",
       "source": "requeue:予約取消",
       "date": "2026-12-07"
+    },
+    {
+      "title": "岸辺のヤービ",
+      "author": "梨木香歩",
+      "status": "reserved",
+      "note": "",
+      "source": "ehonnavi",
+      "date": "2026-12-14"
+    },
+    {
+      "title": "青い目のネコと魔女をおえ",
+      "author": "ディヤング 黒沢浩・訳",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-12-14"
+    },
+    {
+      "title": "キャプテンはつらいぜ",
+      "author": "後藤竜二",
+      "status": "reserved",
+      "note": "",
+      "source": "requeue:予約取消",
+      "date": "2026-12-14"
+    },
+    {
+      "title": "森のなかの海賊船",
+      "author": "岡田淳",
+      "status": "reserved",
+      "note": "",
+      "source": "requeue:予約取消",
+      "date": "2026-12-14"
     }
   ]
 }
