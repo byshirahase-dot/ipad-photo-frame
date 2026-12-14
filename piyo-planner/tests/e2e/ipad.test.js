@@ -282,32 +282,42 @@ test('move an existing block to another time', async () => {
   } finally { await context.close(); }
 });
 
-test('resize via .grip: shorter returns the rest to the tray, longer raises the total (5 min snap, may overlap 忍者)', async () => {
+test('v11: no resize grips; dragging the bottom edge of a block only moves it', async () => {
   const { context, page } = await newApp();
   try {
     await dragTodoTo(page, '公文', 15 * 60); // 15:00-15:30
-    let grip = await center(page, '.task .grip-bottom');
-    let g = await geo(page);
-    await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 15 * 60 + 14) }); // -> 15 ふん
+    assert.equal(await page.locator('.task .grip').count(), 0);
+    const b = await page.locator('.task').first().boundingBox();
+    const x = b.x + 40, y = b.y + b.height - 4; // したの はし を つかむ
+    await dragTo(page, { x, y }, { x, y: y + 30 * 3 });
+    const t = (await tasks(page))[0];
+    assert.equal(t.duration, 30);
+    assert.equal(t.start, 15 * 60 + 30);
+    assert.equal((await todos(page))[0].total, 30);
+  } finally { await context.close(); }
+});
+
+test('v11: length changes only with －5ふん／＋5ふん in the block dialog (shorter → rest to tray, longer → total up)', async () => {
+  const { context, page } = await newApp();
+  try {
+    await dragTodoTo(page, '公文', 15 * 60); // 15:00-15:30
+    await tapAt(page, '.task');
+    await page.locator('.modal').waitFor();
+    await page.locator('.modal [data-adj="-5"]').tap();
     let t = (await tasks(page))[0];
-    assert.equal(t.duration, 15);
-    let td = (await todos(page))[0];
-    assert.equal(td.total, 30);
-    assert.match(await page.locator(todoSel('公文')).innerText(), /のこり 15ふん/);
-    // ながくする: 15:44 -> 45 ふん, total が 45 に
-    grip = await center(page, '.task .grip-bottom');
-    g = await geo(page);
-    await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 15 * 60 + 44) });
-    assert.equal((await tasks(page))[0].duration, 45);
-    assert.equal((await todos(page))[0].total, 45);
-    assert.match(await page.locator(todoSel('公文')).innerText(), /ぜんぶ おいたよ/);
-    // 忍者ナイン(16:30)に かさなっても のばせる（ぴよちゃんが おしえる）
-    g = await geo(page, 16 * 60);
-    grip = await center(page, '.task .grip-bottom');
-    g = await geo(page);
-    await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 16 * 60 + 45) });
-    assert.equal((await tasks(page))[0].duration, 105);
-    assert.match(await page.locator('.chick-panel .bubble').innerText(), /16:30から 16:45が かさなっちゃってるよ/);
+    assert.equal(t.duration, 25);
+    assert.equal((await todos(page))[0].total, 30);
+    await dismissModals(page);
+    assert.match(await page.locator(todoSel('公文')).innerText(), /のこり 5ふん/);
+    await tapAt(page, '.task');
+    await page.locator('.modal').waitFor();
+    await page.locator('.modal [data-adj="5"]').tap();
+    await page.locator('.modal [data-adj="5"]').tap();
+    t = (await tasks(page))[0];
+    assert.equal(t.duration, 35);
+    assert.equal(t.start, 15 * 60);
+    assert.equal((await todos(page))[0].total, 35);
+    await dismissModals(page);
   } finally { await context.close(); }
 });
 
@@ -747,7 +757,7 @@ test('7-day run awards ribbon at the first milestone; collection shows and equip
 });
 
 // ---------- PWA files ----------
-test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v10', async () => {
+test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v11', async () => {
   const html = await (await fetch(BASE_URL)).text();
   const href = /<link rel="manifest" href="([^"]+)"/.exec(html)?.[1];
   assert.ok(href, 'manifest link');
@@ -757,7 +767,7 @@ test('manifest link and sw.js are served; sw.js caches every js file (incl. triv
   const sw = await fetch(new URL('sw.js', BASE_URL));
   assert.equal(sw.status, 200);
   const swText = await sw.text();
-  assert.match(swText, /VERSION = 'piyo-v10'/);
+  assert.match(swText, /VERSION = 'piyo-v11'/);
   assert.ok(swText.includes('./js/trivia.js'));
   for (const f of readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js'))) {
     assert.ok(swText.includes(`./js/${f}`), `sw.js is missing js/${f}`);
@@ -766,19 +776,6 @@ test('manifest link and sw.js are served; sw.js caches every js file (incl. triv
 });
 
 // ---------- v3 ----------
-test('v3: top grip moves the start (end stays), 5-min snap', async () => {
-  const { context, page } = await newApp();
-  try {
-    await dragTodoTo(page, '公文', 15 * 60 + 30); // 15:30-16:00
-    const grip = await center(page, '.task .grip-top i');
-    const g = await geo(page);
-    await dragTo(page, { x: grip.x, y: grip.y }, { x: grip.x, y: yOf(g, 15 * 60 + 11) });
-    const t = (await tasks(page))[0];
-    assert.deepEqual([t.start, t.duration], [15 * 60 + 10, 50]);
-    assert.equal((await todos(page))[0].total, 50);
-  } finally { await context.close(); }
-});
-
 test('v3: tray ✕ removes a todo; dragging a tray todo onto the palette also removes it', async () => {
   const { context, page } = await newApp();
   try {

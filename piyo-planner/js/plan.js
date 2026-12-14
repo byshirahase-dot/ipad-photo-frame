@@ -99,7 +99,6 @@ export function renderPlan(root, ctx) {
       style="top:${y(t.start)}px;height:${t.duration * PPM}px;--c:${t.color};${colStyle(t.id)}">
       <div class="block-main"><span class="time">${range(t.start, t.start + t.duration)}</span><span class="name">${t.icon ? `${t.icon} ` : ''}${esc(t.name)}</span>${partLabel}</div>
       ${canCheck && !life ? `<button class="check" aria-label="おわった">${t.done ? '✓' : ''}</button>` : ''}
-      ${locked ? '' : `${t.duration > 10 ? '<div class="grip grip-top" aria-label="はじまりを かえる"><i></i></div>' : ''}<div class="grip grip-bottom" aria-label="おわりを かえる"><i></i></div>`}
     </div>`;
   }).join('');
 
@@ -244,9 +243,7 @@ function setupDrag(root, ctx, key, locked) {
     const onTap = () => taskDialog(ctx, key, task);
     if (locked) { begin(e, { mode: 'tap', el: blk, onTap }, true); return; }
     const r = blk.getBoundingClientRect();
-    if (e.target.closest('.grip-top')) begin(e, { mode: 'resize-top', task, el: blk, duration: task.duration, onTap });
-    else if (e.target.closest('.grip')) begin(e, { mode: 'resize', task, el: blk, duration: task.duration, onTap });
-    else begin(e, { mode: 'move', task, item: task, el: blk, duration: task.duration, grabX: e.clientX - r.left, grabY: e.clientY - r.top, onTap });
+    begin(e, { mode: 'move', task, item: task, el: blk, duration: task.duration, grabX: e.clientX - r.left, grabY: e.clientY - r.top, onTap });
   });
 
   function begin(e, spec, tapOnly = false) {
@@ -259,14 +256,12 @@ function setupDrag(root, ctx, key, locked) {
   function activate() {
     drag.active = true;
     document.body.classList.add('dragging-active');
-    if (!drag.mode.startsWith('resize')) {
-      const g = document.createElement('div');
-      g.className = `ghost ${isLife(drag.item) ? 'life' : ''}`;
-      g.style.cssText = `--c:${drag.item.color};height:${drag.duration * PPM}px`;
-      g.innerHTML = `<span class="name">${drag.item.icon || ''}${esc(drag.item.name)}</span><span class="gmin">${drag.duration}ふん</span>`;
-      document.body.appendChild(g);
-      drag.ghost = g;
-    }
+    const g = document.createElement('div');
+    g.className = `ghost ${isLife(drag.item) ? 'life' : ''}`;
+    g.style.cssText = `--c:${drag.item.color};height:${drag.duration * PPM}px`;
+    g.innerHTML = `<span class="name">${drag.item.icon || ''}${esc(drag.item.name)}</span><span class="gmin">${drag.duration}ふん</span>`;
+    document.body.appendChild(g);
+    drag.ghost = g;
     if (drag.mode !== 'new') drag.el.classList.add('lifting');
     if (drag.mode === 'move') left.classList.add('show-trash');
     if (drag.from === 'tray') root.querySelector('.palette').classList.add('show-tray-trash');
@@ -296,27 +291,6 @@ function setupDrag(root, ctx, key, locked) {
     const tr = tl.getBoundingClientRect();
     const p = drag.preview;
     drag.over = drag.cx >= wr.left && drag.cx <= wr.right && drag.cy >= wr.top && drag.cy <= wr.bottom;
-    if (drag.mode === 'resize') {
-      const t = drag.task;
-      const endMin = s.viewStart + (drag.cy - tr.top) / PPM;
-      const dur = Math.max(SNAP, Math.min(snap(endMin - t.start), s.viewEnd - t.start));
-      drag.newDuration = dur;
-      drag.valid = true;
-      drag.clash = !canPlace(st, key, t.start, dur, t.id);
-      place(p, t.start, dur, !drag.clash);
-      return;
-    }
-    if (drag.mode === 'resize-top') {
-      const t = drag.task;
-      const end = t.start + t.duration;
-      const st0 = Math.max(s.viewStart, Math.min(snap(s.viewStart + (drag.cy - tr.top) / PPM), end - SNAP));
-      drag.newStart = st0;
-      drag.newDuration = end - st0;
-      drag.valid = true;
-      drag.clash = !canPlace(st, key, st0, end - st0, t.id);
-      place(p, st0, end - st0, !drag.clash);
-      return;
-    }
     drag.ghost.style.transform = `translate(${drag.cx - drag.grabX}px, ${drag.cy - drag.grabY}px)`;
     const under = document.elementFromPoint(drag.cx, drag.cy);
     const overLeft = !!under && left.contains(under);
@@ -370,16 +344,7 @@ function setupDrag(root, ctx, key, locked) {
     if (!d.active) { d.onTap?.(); return; }
     const clash = () => {};
     const warn = () => ctx.toast('かさなって いるよ！ だいじょうぶ？');
-    if (d.mode === 'resize' || d.mode === 'resize-top') {
-      const ns = d.mode === 'resize-top' ? d.newStart : d.task.start;
-      if (d.valid && (d.newDuration !== d.task.duration || ns !== d.task.start)) {
-        const longer = d.newDuration > d.task.duration;
-        resizeBlock(st, key, d.task.id, ns, d.newDuration);
-        ctx.save();
-        if (d.task.todoId) ctx.toast(longer ? `${d.newDuration}ふんに のばしたよ` : d.task.done ? `はやく おわったね！ ${d.newDuration}ふんに したよ` : `${d.newDuration}ふんに したよ。のこりは「やること」に もどったよ`);
-        if (d.clash) warn();
-      } else if (!d.valid) ctx.toast('ほかの よていと かさなるよ');
-    } else if (d.mode === 'new') {
+    if (d.mode === 'new') {
       if (d.over && d.valid) {
         if (d.from === 'tray') {
           placeBlock(st, key, { todoId: d.todo.id, name: d.todo.name, color: d.todo.color, start: d.start, duration: d.duration });
