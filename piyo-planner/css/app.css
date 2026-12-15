@@ -109,12 +109,6 @@ body[data-route="road"] #view, body[data-route="collection"] #view, body[data-ro
 .task.done .check { background: var(--good); border-color: var(--good); }
 .task.short .check { width: 26px; height: 26px; border-width: 3px; font-size: 16px; }
 .task.short { padding-right: 44px; }
-.task.short .grip { left: auto; right: 40px; width: 70px; height: 100%; align-items: flex-end; padding-bottom: 3px; }
-.task.short .grip i { width: 30px; height: 4px; }
-.grip { position: absolute; left: 0; right: 56px; bottom: 0; height: 22px; display: flex; justify-content: center; align-items: center; touch-action: none; }
-.grip-top { top: 0; bottom: auto; left: 50%; right: auto; width: 110px; margin-left: -55px; height: 20px; align-items: flex-start; padding-top: 4px; }
-.grip-top i { height: 5px; }
-.grip i { width: 56px; height: 7px; border-radius: 4px; background: rgba(0,0,0,.3); }
 .task.lifting { opacity: .3; }
 .task.life { background: #fff; border: 3px dashed #CDBF9E; box-shadow: none; padding-right: 12px; }
 .task .part { font-size: 13px; background: rgba(255,255,255,.8); border-radius: 8px; padding: 0 6px; margin-left: 6px; }
