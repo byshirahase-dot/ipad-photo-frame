@@ -730,6 +730,30 @@
       "note": "",
       "source": "requeue:予約取消",
       "date": "2026-12-14"
+    },
+    {
+      "title": "星モグラサンジの伝説",
+      "author": "岡田淳",
+      "status": "reserved",
+      "note": "",
+      "source": "ehonnavi",
+      "date": "2026-12-21"
+    },
+    {
+      "title": "長い長いお医者さんの話",
+      "author": "チャペック 中野好夫・訳",
+      "status": "reserved",
+      "note": "",
+      "source": "list",
+      "date": "2026-12-21"
+    },
+    {
+      "title": "ダイヤの館の冒険",
+      "author": "マージェリー・シャープ 作 / 渡辺茂男 訳",
+      "status": "reserved",
+      "note": "",
+      "source": "reco:子供読書アプリ(2026-12-21)",
+      "date": "2026-12-21"
     }
   ]
 }
