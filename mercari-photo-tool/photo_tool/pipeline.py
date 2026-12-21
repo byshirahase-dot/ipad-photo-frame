@@ -43,7 +43,7 @@ class Options:
     square_layout: bool = True
     background: str = WHITE_BACKGROUND
     background_brightness: float = 0.85
-    background_tilt: bool = False  # 背景をランダムに少し傾けて切り出す
+    background_tilt: bool = True  # 背景をランダムに少し傾けて切り出す
     shadow_strength: float = 0.5
     harmonize_strength: float = 0.5
     product_scale: float = 0.78

@@ -25,7 +25,7 @@ DEFAULTS: dict = {
         "add_text": False,
         "background": "",
         "background_brightness": 0.85,
-        "background_tilt": False,
+        "background_tilt": True,
         "shadow_strength": 0.5,
         "harmonize_strength": 0.5,
         "product_scale": 0.78,

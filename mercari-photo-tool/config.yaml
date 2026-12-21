@@ -53,7 +53,7 @@ defaults:
   background: ""
   # 背景の明るさの目安 0〜0.95（白いイブルが暗く写っていても明るくそろえる。0で元の写真のまま）
   background_brightness: 0.85
-  background_tilt: false     # 背景をランダムに少し傾ける（true でオン）
+  background_tilt: true      # 背景をランダムに少し傾ける（false でオフ）
   shadow_strength: 0.5      # 接地影の濃さ 0〜1
   harmonize_strength: 0.5   # 背景を商品の明るさ・色味になじませる強さ 0〜1
   product_scale: 0.78       # 商品の大きさ（画面に占める割合）0.4〜0.95

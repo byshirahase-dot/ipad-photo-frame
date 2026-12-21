@@ -192,8 +192,8 @@ def test_iphone_heic_orientation_is_upright(tmp_path):
     assert arr[20, 280, 0] > 200 and arr[20, 280, 1] < 80  # 赤い印は右上
 
 
-def test_background_is_not_tilted_by_default(bg_folder):
-    # 「背景を少し傾ける」がオフなら、回転させずに切り出す
+def test_background_tilt_can_be_turned_off(bg_folder):
+    # 「背景を少し傾ける」がオフなら回転させずに、オンなら設定の角度まで傾けて切り出す
     calls = []
     original = background.make_background
 
@@ -204,7 +204,7 @@ def test_background_is_not_tilted_by_default(bg_folder):
     background.make_background, saved = spy, original
     try:
         img = product_photo(w=600, h=450)
-        pipeline.process(img, pipeline.Options(background="ibul.jpg", replace_background=True), CFG,
+        pipeline.process(img, pipeline.Options(background="ibul.jpg", background_tilt=False), CFG,
                          np.random.default_rng(0), bg_folder)
         pipeline.process(img, pipeline.Options(background="ibul.jpg", background_tilt=True), CFG,
                          np.random.default_rng(0), bg_folder)
