@@ -757,7 +757,7 @@ test('7-day run awards ribbon at the first milestone; collection shows and equip
 });
 
 // ---------- PWA files ----------
-test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v11', async () => {
+test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v12', async () => {
   const html = await (await fetch(BASE_URL)).text();
   const href = /<link rel="manifest" href="([^"]+)"/.exec(html)?.[1];
   assert.ok(href, 'manifest link');
@@ -767,7 +767,7 @@ test('manifest link and sw.js are served; sw.js caches every js file (incl. triv
   const sw = await fetch(new URL('sw.js', BASE_URL));
   assert.equal(sw.status, 200);
   const swText = await sw.text();
-  assert.match(swText, /VERSION = 'piyo-v11'/);
+  assert.match(swText, /VERSION = 'piyo-v12'/);
   assert.ok(swText.includes('./js/trivia.js'));
   for (const f of readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js'))) {
     assert.ok(swText.includes(`./js/${f}`), `sw.js is missing js/${f}`);
@@ -1041,5 +1041,29 @@ test('v10: えいご game (both directions) with the "いつでも" rule; やめ
     assert.equal(await page.locator('.g-choices .g-choice[lang="en"]').count(), 4);
     await page.locator('.g-quit').tap();
     await page.locator('.game-menu').waitFor();
+  } finally { await context.close(); }
+});
+
+// ---------- v12 ----------
+test('v12: 🖨️ いんさつ calls window.print; the print sheet lists the day in time order and only it is printed', async () => {
+  const { context, page } = await newApp();
+  try {
+    await dragTodoTo(page, '公文', 15 * 60 + 30); // 15:30-16:00
+    await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+    await page.locator('.print-btn').tap();
+    assert.equal(await page.evaluate(() => window.__printed), 1);
+    const sheet = page.locator('#print-sheet');
+    assert.equal(await sheet.isVisible(), false); // がめんには でない
+    await page.emulateMedia({ media: 'print' });
+    assert.equal(await sheet.isVisible(), true);
+    assert.equal(await page.locator('#view').isVisible(), false);
+    const text = await sheet.innerText();
+    assert.match(text, /12がつ7にち（げつ）の よてい/);
+    assert.match(text, /15:30〜16:00\s*公文/);
+    assert.match(text, /がっこう/);
+    assert.ok(text.indexOf('がっこう') < text.indexOf('公文'), 'time order');
+    assert.match(text, /じかんが まだ きまっていない やること/);
+    assert.match(text, /音読/);
+    await page.emulateMedia({ media: 'screen' });
   } finally { await context.close(); }
 });

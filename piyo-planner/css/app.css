@@ -423,3 +423,27 @@ td { padding: 4px; }
 .gr-btns { display: flex; gap: 14px; justify-content: center; margin-top: 16px; }
 .gr-btns .btn { min-height: 60px; font-size: 20px; padding: 0 28px; }
 @media (orientation: portrait) { .g-word { font-size: 48px; } .g-math { font-size: 56px; } }
+
+/* いんさつ（v12） */
+.print-btn { margin-left: auto; min-height: 48px; padding: 0 16px; font-size: 17px; border-radius: 24px; }
+.add-event-btn + .print-btn { margin-left: 8px; }
+@media (orientation: portrait) { .print-btn { width: 48px; padding: 0; justify-content: center; } .print-btn .pl { display: none; } .add-event-btn small { display: none; } }
+#print-sheet { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 14mm; }
+  body > *:not(#print-sheet) { display: none !important; }
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  #print-sheet { display: block; color: #000; font-family: inherit; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #print-sheet h1 { font-size: 26pt; margin: 0 0 10mm; }
+  .p-table { width: 100%; border-collapse: collapse; font-size: 17pt; }
+  .p-table td { border-bottom: 1px solid #bbb; padding: 3.2mm 2mm; vertical-align: middle; }
+  .p-time { width: 34mm; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .p-name { border-left: 6px solid var(--c, #999); padding-left: 4mm !important; }
+  .p-fixed .p-name { border-left-color: #999; font-weight: bold; }
+  .p-life { color: #444; }
+  .p-check { width: 14mm; text-align: center; font-size: 22pt; }
+  .p-empty { text-align: center; color: #666; }
+  .p-rest { margin-top: 10mm; font-size: 15pt; }
+  .p-rest ul { list-style: none; padding: 0; margin: 3mm 0 0; }
+  .p-rest li { margin: 2mm 0; }
+}

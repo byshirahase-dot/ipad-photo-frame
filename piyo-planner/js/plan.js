@@ -7,6 +7,7 @@ import {
   autoSchedule, autoStart, piecesOf, placeNext, nextCursor, undoneBlocks, clearUndone, restoreUndone,
 } from './logic.js';
 import { renderPanel, flyFood } from './panel.js';
+import { updatePrintSheet } from './print.js';
 
 export const PPM = 3; // 1分あたりのピクセル
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -119,6 +120,7 @@ export function renderPlan(root, ctx) {
       </div>
       ${status}
       ${locked ? '' : '<button class="btn add-event-btn">📅 よていを いれる <small>（おでかけ など）</small></button>'}
+      <button class="btn print-btn" aria-label="いんさつ">🖨️<span class="pl"> いんさつ</span></button>
       ${removed.length && !locked ? `<div class="removed">けした よてい：${removed.map((f) => `<button class="mini" data-restore="${f.id}">${esc(f.name)} ↩︎</button>`).join('')}</div>` : ''}
     </div>
     <div class="plan-grid">
@@ -174,6 +176,8 @@ export function renderPlan(root, ctx) {
   }));
   root.querySelector('.add-btn')?.addEventListener('click', () => addNewDialog(ctx, key));
   root.querySelector('.add-event-btn')?.addEventListener('click', () => dayEventDialog(ctx, key));
+  root.querySelector('.print-btn').addEventListener('click', () => { updatePrintSheet(st, key); window.print(); });
+  updatePrintSheet(st, key);
   root.querySelector('.auto-btn')?.addEventListener('click', () => autoDialog(ctx, key));
   root.querySelector('.order-btn')?.addEventListener('click', () => orderDialog(ctx, key));
   root.querySelector('.redo-btn')?.addEventListener('click', () => redoDialog(ctx, key));
