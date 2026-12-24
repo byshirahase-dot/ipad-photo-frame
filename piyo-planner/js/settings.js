@@ -1,27 +1,42 @@
 // 設定画面（おうちのひと用）
-import { fmtTime, parseTime, uid, COLORS, normalizeState, validateBackup, defaultState, dateKey } from './logic.js';
+import { fmtTime, parseTime, uid, COLORS, normalizeState, validateBackup, defaultState, dateKey, addDays, syncPresets } from './logic.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const t5 = (m) => fmtTime(m).padStart(5, '0');
-const DAYS = [1, 2, 3, 4, 5, 6, 0];
-const DAY_LABEL = { 0: '日', 1: '月', 2: '火', 3: '水', 4: '木', 5: '金', 6: '土' };
+const DAYS = [1, 2, 3, 4, 5, 6, 0, 'h'];
+const DAY_LABEL = { 0: '日', 1: '月', 2: '火', 3: '水', 4: '木', 5: '金', 6: '土', h: '学校やすみ' };
+const dayName = (d) => (d === 'h' ? '学校やすみの日' : `${DAY_LABEL[d]}曜日`);
 let selDay = 1;
 
 export function renderSettings(root, ctx) {
   const st = ctx.state;
   const s = st.settings;
-  const w = st.weekly[selDay];
+  const hol = selDay === 'h';
+  const w = hol ? st.holidayProfile : st.weekly[selDay];
+  const today = dateKey(new Date());
 
   root.innerHTML = `<section class="settings">
     <h1>おうちの人の設定</h1>
 
     <div class="card">
       <h2>曜日ごとの決まった予定</h2>
-      <div class="day-tabs">${DAYS.map((d) => `<button class="day-tab ${d === selDay ? 'on' : ''}" data-wd="${d}">${DAY_LABEL[d]}</button>`).join('')}</div>
-      <div class="form-row">
+      <div class="day-tabs">${DAYS.map((d) => `<button class="day-tab ${d === 'h' ? 'hol-tab' : ''} ${d === selDay ? 'on' : ''}" data-wd="${d}">${DAY_LABEL[d]}</button>`).join('')}</div>
+      ${hol ? `<h3 class="sub-h">学校が休みの期間（冬休み など）</h3>
+      <table class="ev-table hol-table"><thead><tr><th>名前</th><th>から</th><th>まで</th><th></th></tr></thead><tbody>
+        ${st.holidays.map((h, i) => `<tr data-hol="${i}" class="${h.to < today ? 'past' : ''}">
+          <td><input type="text" data-f="name" value="${esc(h.name)}"></td>
+          <td><input type="date" data-f="from" value="${h.from}"></td>
+          <td><input type="date" data-f="to" value="${h.to}"></td>
+          <td><button class="btn btn-danger mini" data-del-hol="${i}">削除</button></td></tr>`).join('') || '<tr><td colspan="4" class="note">まだ ありません</td></tr>'}
+      </tbody></table>
+      <button class="btn" id="add-hol">＋ 休みの期間を追加</button>
+      <p class="note">この期間の月〜金は「学校なし」になり、下の予定と「きょうやること」が入ります。土日はいつもの土日の設定のままです。</p>
+      <h3 class="sub-h">学校やすみの日の決まった予定</h3>
+      <div class="form-row"><label class="check-field"><input type="checkbox" id="hol-weekday-ev" ${w.weekdayEvents !== false ? 'checked' : ''}> 曜日の決まった予定（習いごと など）も入れる</label></div>`
+      : `<div class="form-row">
         <label class="check-field"><input type="checkbox" id="has-school" ${w.schoolEnd != null ? 'checked' : ''}> 学校あり</label>
         <label>下校時刻 <input type="time" id="school-end" value="${w.schoolEnd != null ? t5(w.schoolEnd) : '15:00'}" ${w.schoolEnd == null ? 'disabled' : ''}></label>
-      </div>
+      </div>`}
       <table class="ev-table"><thead><tr><th>名前</th><th>開始</th><th>終了</th><th></th></tr></thead><tbody>
         ${w.events.map((e, i) => `<tr data-ev="${i}">
           <td><input type="text" data-f="name" value="${esc(e.name)}"></td>
@@ -29,8 +44,8 @@ export function renderSettings(root, ctx) {
           <td><input type="time" data-f="end" value="${t5(e.end)}"></td>
           <td><button class="btn btn-danger mini" data-del-ev="${i}">削除</button></td></tr>`).join('')}
       </tbody></table>
-      <button class="btn" id="add-ev">＋ 予定を追加（${DAY_LABEL[selDay]}曜日）</button>
-      <h3 class="sub-h">${DAY_LABEL[selDay]}曜日の「きょうやること」（最初から入るもの）</h3>
+      <button class="btn" id="add-ev">＋ 予定を追加（${dayName(selDay)}）</button>
+      <h3 class="sub-h">${dayName(selDay)}の「きょうやること」（最初から入るもの）</h3>
       <div class="preset-chips">${st.templates.filter((t) => t.kind !== 'life').map((t) => `<button class="preset ${(w.presets || []).includes(t.id) ? 'on' : ''}" data-preset="${t.id}" style="--c:${t.color}">${esc(t.name)}</button>`).join('')}</div>
       <p class="note">タップで入れる／外す。その日を初めて開いたときに入ります。前の日に終わらなかった分は、締めの時刻のあと次の日に自動で入ります。</p>
       <p class="note">ここを変えても、すでに「その日だけ」変えた日はそのままです。</p>
@@ -59,7 +74,7 @@ export function renderSettings(root, ctx) {
         <label>タイムラインの表示 終了 <input type="time" id="viewEnd" value="${t5(s.viewEnd)}"></label>
         <label>学校の始まり <input type="time" id="schoolStart" value="${t5(s.schoolStart)}"></label>
         <label>平日（月〜金）に「おまかせ」で並べ始める時刻 <input type="time" id="autoFromWeekday" value="${t5(s.autoFromWeekday ?? 400)}"></label>
-        <label>土日に「おまかせ」で並べ始める時刻 <input type="time" id="autoFrom" value="${t5(s.autoFrom ?? 540)}"></label>
+        <label>土日・学校やすみの日に「おまかせ」で並べ始める時刻 <input type="time" id="autoFrom" value="${t5(s.autoFrom ?? 540)}"></label>
         <label>「おまかせ」のあいだの休み（分） <input type="number" id="autoGap" min="0" max="30" step="5" value="${s.autoGap ?? 5}" inputmode="numeric"></label>
       </div>
       <p class="note">締めの時刻に、終わっていないやることが残っていると連続記録が0に戻ります（やることを置かなかった日は数えません）。</p>
@@ -97,9 +112,35 @@ export function renderSettings(root, ctx) {
   const rerender = () => { ctx.save(); renderSettings(root, ctx); };
   const $ = (sel) => root.querySelector(sel);
 
-  root.querySelectorAll('[data-wd]').forEach((b) => b.addEventListener('click', () => { selDay = Number(b.dataset.wd); renderSettings(root, ctx); }));
-  $('#has-school').addEventListener('change', (e) => { w.schoolEnd = e.target.checked ? parseTime($('#school-end').value) ?? 900 : null; rerender(); });
-  $('#school-end').addEventListener('change', (e) => { const v = parseTime(e.target.value); if (v != null) { w.schoolEnd = v; ctx.save(); } });
+  root.querySelectorAll('[data-wd]').forEach((b) => b.addEventListener('click', () => { selDay = b.dataset.wd === 'h' ? 'h' : Number(b.dataset.wd); renderSettings(root, ctx); }));
+  $('#has-school')?.addEventListener('change', (e) => { w.schoolEnd = e.target.checked ? parseTime($('#school-end').value) ?? 900 : null; rerender(); });
+  $('#school-end')?.addEventListener('change', (e) => { const v = parseTime(e.target.value); if (v != null) { w.schoolEnd = v; ctx.save(); } });
+  // 学校やすみ：期間を かえたら、もう ひらいた日の さいしょの やることを 入れかえる
+  const resync = (force) => {
+    const n = syncPresets(st, today, { force });
+    if (n) ctx.toast(`${n}日分の「きょうやること」を入れかえました`);
+  };
+  $('#hol-weekday-ev')?.addEventListener('change', (e) => { w.weekdayEvents = e.target.checked; ctx.save(); });
+  $('#add-hol')?.addEventListener('click', () => {
+    st.holidays.push({ id: uid('hol'), name: '冬休み', from: today, to: addDays(today, 14) });
+    resync(false); rerender();
+  });
+  root.querySelectorAll('[data-hol]').forEach((tr) => {
+    const h = st.holidays[Number(tr.dataset.hol)];
+    tr.querySelectorAll('input').forEach((inp) => inp.addEventListener('change', () => {
+      const f = inp.dataset.f;
+      if (f === 'name') { h.name = inp.value.trim() || h.name; ctx.save(); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(inp.value)) { inp.value = h[f]; return; }
+      const next = { ...h, [f]: inp.value };
+      if (next.to < next.from) { ctx.toast('「まで」は「から」より後にしてください'); inp.value = h[f]; return; }
+      h[f] = inp.value;
+      resync(false); rerender();
+    }));
+  });
+  root.querySelectorAll('[data-del-hol]').forEach((b) => b.addEventListener('click', () => {
+    st.holidays.splice(Number(b.dataset.delHol), 1);
+    resync(false); rerender();
+  }));
 
   root.querySelectorAll('[data-ev]').forEach((tr) => {
     const ev = w.events[Number(tr.dataset.ev)];
@@ -118,7 +159,7 @@ export function renderSettings(root, ctx) {
   });
   root.querySelectorAll('[data-del-ev]').forEach((b) => b.addEventListener('click', () => { w.events.splice(Number(b.dataset.delEv), 1); rerender(); }));
   $('#add-ev').addEventListener('click', () => {
-    const start = (w.schoolEnd ?? 15 * 60) + 60;
+    const start = hol ? 10 * 60 : (w.schoolEnd ?? 15 * 60) + 60;
     w.events.push({ id: uid('ev'), name: 'ならいごと', start, end: start + 60 });
     rerender();
   });
@@ -144,12 +185,13 @@ export function renderSettings(root, ctx) {
     const id = b.dataset.preset;
     w.presets ||= [];
     w.presets = w.presets.includes(id) ? w.presets.filter((x) => x !== id) : [...w.presets, id];
+    if (hol) resync(true);
     rerender();
   }));
   root.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => {
     const tp = st.templates[Number(b.dataset.kind)];
     tp.kind = tp.kind === 'life' ? 'todo' : 'life';
-    if (tp.kind === 'life') for (let d = 0; d < 7; d++) st.weekly[d].presets = (st.weekly[d].presets || []).filter((x) => x !== tp.id);
+    if (tp.kind === 'life') { for (let d = 0; d < 7; d++) st.weekly[d].presets = (st.weekly[d].presets || []).filter((x) => x !== tp.id); st.holidayProfile.presets = st.holidayProfile.presets.filter((x) => x !== tp.id); }
     rerender();
   }));
   const swap = (i, j) => { const a = st.templates; [a[i], a[j]] = [a[j], a[i]]; rerender(); };
@@ -161,6 +203,7 @@ export function renderSettings(root, ctx) {
     if (ok === true) {
       st.templates.splice(st.templates.indexOf(tp), 1);
       for (let d = 0; d < 7; d++) st.weekly[d].presets = (st.weekly[d].presets || []).filter((x) => x !== tp.id);
+      st.holidayProfile.presets = st.holidayProfile.presets.filter((x) => x !== tp.id);
       rerender();
     }
   }));
