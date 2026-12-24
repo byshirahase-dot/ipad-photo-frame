@@ -194,3 +194,4 @@
 - 「土日・学校やすみの日に『おまかせ』で並べ始める時刻」に名前変更
 - sw.js VERSION piyo-v13
 - テスト：unit 85件（tests/unit/holiday.test.js 追加）・e2e 48件 合格
+- v13 を main にマージして公開済み（9c27eb9。Pagesが古いsha 6b231ca をビルドしたため、メモの commit を main に入れて再ビルド）
