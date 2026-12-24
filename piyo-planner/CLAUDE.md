@@ -180,3 +180,17 @@
 - 上のバーに「🖨️ いんさつ」ボタン（window.print()）。たて向きでは 🖨️ だけの まるボタン・「（おでかけ など）」を かくして 1行に おさめる
 - sw.js VERSION piyo-v12（print.js 追加）
 - テスト：unit 79件・e2e 47件 合格
+- v12 を main にマージして公開済み（6b231ca、Pagesビルド成功）
+
+## v13 変更（ユーザー要望：冬休み。曜日だけでなく「学校が休みの日」も設定したい）
+- state.holidays = [{id,name,from,to}]（'YYYY-MM-DD'）・state.holidayProfile = {events, presets, weekdayEvents}（normalize で補完。古いデータの presets は 月曜の presets を コピー。VERSION は 5 のまま）
+- isSchoolHoliday(state,k)：期間内の 月〜金だけ（土日は いつもの 土日の設定）。holidayOf・presetsFor
+  - fixedForDay：がっこう なし。weekdayEvents=true なら その曜日の 予定（習いごと）も＋ holidayProfile.events
+  - ensureDay：presetsFor の やること・day.profile='holiday'|'weekday' を記録。autoStart は 土日と同じ autoFrom
+  - syncPresets(state,today,{force})：きょう以降で もう ひらいた日の profile が かわったら（force なら やすみの日も）
+    まだ置いていない・おわっていない・くりこしでない preset の やることを 入れかえ（自分で入れた物・おいた物は のこす）
+- せってい：曜日タブの さいごに「学校やすみ」タブ（青）。休みの期間の表（名前・から・まで、＋で 今日から14日間の「冬休み」）、
+  「曜日の決まった予定（習いごと など）も入れる」、やすみの日の予定・「きょうやること」。期間や やることを かえると syncPresets → トースト
+- 「土日・学校やすみの日に『おまかせ』で並べ始める時刻」に名前変更
+- sw.js VERSION piyo-v13
+- テスト：unit 85件（tests/unit/holiday.test.js 追加）・e2e 48件 合格

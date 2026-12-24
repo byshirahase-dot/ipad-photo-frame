@@ -757,7 +757,7 @@ test('7-day run awards ribbon at the first milestone; collection shows and equip
 });
 
 // ---------- PWA files ----------
-test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v12', async () => {
+test('manifest link and sw.js are served; sw.js caches every js file (incl. trivia.js, eiken.js) with VERSION piyo-v13', async () => {
   const html = await (await fetch(BASE_URL)).text();
   const href = /<link rel="manifest" href="([^"]+)"/.exec(html)?.[1];
   assert.ok(href, 'manifest link');
@@ -767,7 +767,7 @@ test('manifest link and sw.js are served; sw.js caches every js file (incl. triv
   const sw = await fetch(new URL('sw.js', BASE_URL));
   assert.equal(sw.status, 200);
   const swText = await sw.text();
-  assert.match(swText, /VERSION = 'piyo-v12'/);
+  assert.match(swText, /VERSION = 'piyo-v13'/);
   assert.ok(swText.includes('./js/trivia.js'));
   for (const f of readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js'))) {
     assert.ok(swText.includes(`./js/${f}`), `sw.js is missing js/${f}`);
@@ -1065,5 +1065,30 @@ test('v12: 🖨️ いんさつ calls window.print; the print sheet lists the da
     assert.match(text, /じかんが まだ きまっていない やること/);
     assert.match(text, /音読/);
     await page.emulateMedia({ media: 'screen' });
+  } finally { await context.close(); }
+});
+
+// ---------- v13 ----------
+test('v13: 学校やすみ tab — adding a break removes がっこう today and swaps the untouched preset todos', async () => {
+  const { context, page, errors } = await newApp();
+  try {
+    assert.equal(await page.locator('.block.fixed', { hasText: 'がっこう' }).count(), 1);
+    assert.deepEqual((await todos(page)).map((t) => t.name), ['公文', '音読', 'ピアノ']);
+    await page.locator('.tab-parent').tap();
+    await page.locator('.day-tab.hol-tab').tap();
+    await page.locator('#add-hol').tap();
+    const st1 = await state(page);
+    assert.equal(st1.holidays.length, 1);
+    assert.equal(st1.holidays[0].from, '2026-12-07');
+    assert.equal(st1.holidays[0].to, '2026-12-21');
+    // やすみの日の やることを ひとつ はずす（音読）→ きょうの やることも かわる
+    await page.locator('.preset', { hasText: '音読' }).tap();
+    assert.deepEqual((await state(page)).holidayProfile.presets, ['tp1', 'tp13']);
+    await page.locator('.tab', { hasText: 'よてい' }).tap();
+    await page.locator('.timeline').waitFor();
+    assert.equal(await page.locator('.block.fixed', { hasText: 'がっこう' }).count(), 0);
+    assert.equal(await page.locator('.block.fixed', { hasText: '忍者ナイン' }).count(), 1);
+    assert.deepEqual((await todos(page)).map((t) => t.name).sort(), ['ピアノ', '公文'].sort());
+    assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

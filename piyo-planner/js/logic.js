@@ -63,6 +63,9 @@ export function defaultState() {
       milestones: [7, 14, 30, 60, 100], milestoneEvery: 100,
     },
     weekly,
+    // 学校が やすみの期間（冬休み など）。月〜金の うち この期間の日は「やすみの日」の設定を つかう
+    holidays: [],
+    holidayProfile: { events: [], presets: ['tp1', 'tp5', 'tp13'], weekdayEvents: true },
     templates: [
       ...TEMPLATE_NAMES.map(([name, duration], i) => ({ id: `tp${i + 1}`, name, duration, color: COLORS[i % COLORS.length], kind: 'todo' })),
       ...LIFE_NAMES.map(([id, name, duration, icon]) => ({ id, name, duration, color: LIFE_COLOR, icon, kind: 'life' })),
@@ -85,6 +88,8 @@ export function normalizeState(raw) {
   s.weekly = { ...d.weekly, ...(raw.weekly || {}) };
   for (let w = 0; w < 7; w++) s.weekly[w] = { schoolEnd: null, events: [], presets: [], ...s.weekly[w] };
   s.templates = Array.isArray(raw.templates) ? raw.templates : d.templates;
+  s.holidays = Array.isArray(raw.holidays) ? raw.holidays : [];
+  s.holidayProfile = { ...d.holidayProfile, presets: [...(s.weekly[1]?.presets || [])], ...(raw.holidayProfile || {}) };
   s.days = raw.days && typeof raw.days === 'object' ? raw.days : {};
   s.chick = { ...d.chick, ...(raw.chick || {}) };
   s.streak = { ...d.streak, ...(raw.streak || {}) };
@@ -151,17 +156,60 @@ export function getDay(state, k, create = false) {
   return day || emptyDay();
 }
 
-/** その日を初めて開いたとき、曜日の「きょうやること」をいれる */
+// ---------- 学校が やすみの日（冬休み など） ----------
+/** その日が 入っている やすみの期間（なければ null） */
+export function holidayOf(state, k) {
+  return (state.holidays || []).find((h) => h.from && h.to && h.from <= k && k <= h.to) || null;
+}
+/** 学校やすみの日か：やすみの期間に 入っている 月〜金（土日は いつもの 土日の 設定のまま） */
+export function isSchoolHoliday(state, k) {
+  const w = weekday(k);
+  return w >= 1 && w <= 5 && !!holidayOf(state, k);
+}
+/** その日に 最初から入る「きょうやること」のテンプレート */
+export function presetsFor(state, k) {
+  return isSchoolHoliday(state, k) ? (state.holidayProfile?.presets || []) : (state.weekly[weekday(k)]?.presets || []);
+}
+const profileOf = (state, k) => (isSchoolHoliday(state, k) ? 'holiday' : 'weekday');
+
+function addPresets(state, k) {
+  const day = getDay(state, k, true);
+  const have = new Set(day.todos.filter((t) => !t.carriedFrom).map((t) => t.tplId).filter(Boolean));
+  for (const id of presetsFor(state, k)) {
+    if (have.has(id)) continue;
+    const tp = state.templates.find((t) => t.id === id && t.kind !== 'life');
+    if (tp) addTodo(state, k, tp, { preset: true });
+  }
+}
+
+/** その日を初めて開いたとき、曜日（または やすみの日）の「きょうやること」をいれる */
 export function ensureDay(state, k) {
   const day = getDay(state, k, true);
   if (day.init) return day;
   day.init = true;
   if (isLocked(state, k)) return day;
-  for (const id of state.weekly[weekday(k)]?.presets || []) {
-    const tp = state.templates.find((t) => t.id === id && t.kind !== 'life');
-    if (tp) addTodo(state, k, tp, { preset: true });
-  }
+  day.profile = profileOf(state, k);
+  addPresets(state, k);
   return day;
+}
+
+/** やすみの期間や やすみの日の やることを かえたとき：きょう いこうで もう ひらいた日の さいしょの やることを 入れかえる。
+ *  入れかえるのは まだ おいていない・おわっていない・まえの日の のこりでない もの だけ。
+ *  force=true：やすみの日（いま やすみの日の 設定を つかっている日）も 入れなおす。かえた日の数を かえす */
+export function syncPresets(state, today, { force = false } = {}) {
+  let n = 0;
+  for (const [k, day] of Object.entries(state.days)) {
+    if (k < today || !day.init || isLocked(state, k)) continue;
+    const want = profileOf(state, k);
+    const was = day.profile || 'weekday';
+    if (was === want && !(force && want === 'holiday')) continue;
+    day.todos ||= []; day.tasks ||= [];
+    day.todos = day.todos.filter((t) => !(t.preset && !t.carriedFrom && !t.rewarded && !day.tasks.some((b) => b.todoId === t.id)));
+    day.profile = want;
+    addPresets(state, k);
+    n++;
+  }
+  return n;
 }
 
 export function addTodo(state, k, tpl, extra = {}) {
@@ -272,12 +320,17 @@ export function halveBlock(state, k, blockId) {
 /** その日の決まった予定（曜日のデフォルト＋その日の上書き） */
 export function fixedForDay(state, k, { includeRemoved = false } = {}) {
   const w = state.weekly[weekday(k)] || { schoolEnd: null, events: [] };
+  const hol = isSchoolHoliday(state, k);
+  const hp = state.holidayProfile || { events: [], weekdayEvents: true };
   const day = getDay(state, k);
   const base = [];
-  if (w.schoolEnd != null) {
+  if (hol) {
+    if (hp.weekdayEvents !== false) for (const e of w.events) base.push({ id: e.id, name: e.name, start: e.start, end: e.end, kind: 'event' });
+    for (const e of hp.events || []) base.push({ id: e.id, name: e.name, start: e.start, end: e.end, kind: 'event' });
+  } else if (w.schoolEnd != null) {
     base.push({ id: 'school', name: 'がっこう', start: state.settings.schoolStart, end: w.schoolEnd, kind: 'school' });
   }
-  for (const e of w.events) base.push({ id: e.id, name: e.name, start: e.start, end: e.end, kind: 'event' });
+  if (!hol) for (const e of w.events) base.push({ id: e.id, name: e.name, start: e.start, end: e.end, kind: 'event' });
   const out = day.events.map((e) => ({ ...e, kind: 'event', dayOnly: true }));
   for (const b of base) {
     const o = day.overrides[b.id];
@@ -467,7 +520,7 @@ export function evaluateDays(state, now, catalog = []) {
 export function autoStart(state, k, nowMin = null) {
   const s = state.settings;
   const w = weekday(k);
-  let t = w >= 1 && w <= 5 ? (s.autoFromWeekday ?? 6 * 60 + 40) : (s.autoFrom ?? 9 * 60);
+  let t = w >= 1 && w <= 5 && !isSchoolHoliday(state, k) ? (s.autoFromWeekday ?? 6 * 60 + 40) : (s.autoFrom ?? 9 * 60);
   if (nowMin != null) t = Math.max(t, Math.ceil(nowMin / SNAP) * SNAP);
   return Math.max(t, s.viewStart);
 }

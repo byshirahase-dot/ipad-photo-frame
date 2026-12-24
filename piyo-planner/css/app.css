@@ -447,3 +447,9 @@ td { padding: 4px; }
   .p-rest ul { list-style: none; padding: 0; margin: 3mm 0 0; }
   .p-rest li { margin: 2mm 0; }
 }
+
+/* 学校やすみ（v13） */
+.day-tab.hol-tab { padding: 0 14px; border-color: #9CC6EE; color: #2F5F8A; background: #EAF4FF; }
+.day-tab.hol-tab.on { background: #4A8BC9; border-color: #4A8BC9; color: #fff; }
+.hol-table input[type="date"] { min-height: 44px; font-size: 16px; }
+.hol-table tr.past input { color: #aaa; }
